@@ -1,36 +1,50 @@
 import midi from '@tonejs/midi'
 
+function readMidi(bytes){
+  const song=new midi.Midi(bytes)
+  const notes=song.tracks.filter(t=>!t.instrument.percussion).flatMap(t=>t.notes)
+    .map(({midi,time,duration,velocity,ticks})=>({midi,time,duration,velocity,ticks}))
+    .filter(n=>n.midi>=21&&n.midi<=108&&n.duration>.025&&n.velocity>0&&Number.isFinite(n.time+n.duration))
+    .sort((a,b)=>a.time-b.time||a.midi-b.midi)
+  if(notes.length>60000)throw Error('曲谱过密')
+  const duration=notes.reduce((v,n)=>Math.max(v,n.time+n.duration),0)
+  if(notes.length<10||duration-notes[0].time<12)throw Error('有效旋律不足 12 秒')
+  return {notes,duration,maxStart:Math.max(0,duration-19),ppq:song.header.ppq}
+}
+
 // Prefer a busy, sustained passage starting on a beat, with a bias toward later choruses.
-function excerpt(notes,header){
-  const end=notes.reduce((v,n)=>Math.max(v,n.time+n.duration),0)
-  if(notes.length<10||end-notes[0].time<12)throw Error('有效旋律不足 12 秒')
-  let start=notes[0].time,best=-1
+function recommend({notes,duration,maxStart,ppq}){
+  let start=Math.min(notes[0].time,maxStart),best=-1
   for(let i=0;i<notes.length;i++){
     const t=notes[i].time
-    if(t+18>end)break
-    if(i&&(notes[i].time===notes[i-1].time||notes[i].ticks%(header.ppq*2)!==0&&t-notes[i-1].time<.36))continue
+    if(t>maxStart)break
+    if(i&&(notes[i].time===notes[i-1].time||notes[i].ticks%(ppq*2)!==0&&t-notes[i-1].time<.36))continue
     const bins=Array(19).fill(0)
     for(let j=i;j<notes.length&&notes[j].time<t+19;j++)
       bins[Math.floor(notes[j].time-t)]+=notes[j].velocity
-    const value=bins.reduce((sum,n)=>sum+Math.sqrt(Math.min(n,6)),0)*(1+.08*t/end)
+    const value=bins.reduce((sum,n)=>sum+Math.sqrt(Math.min(n,6)),0)*(1+.08*t/duration)
     if(value>best){best=value;start=t}
   }
-  return notes.filter(n=>n.time>=start&&n.time<start+19)
-    .map(n=>({midi:n.midi,time:n.time-start,duration:n.duration,velocity:n.velocity}))
+  return start
+}
+
+export function inspectMidi(bytes){
+  const data=readMidi(bytes)
+  return {duration:data.duration,maxStart:data.maxStart,autoStart:recommend(data)}
 }
 
 // Reduce ensemble scores to the outer voices. Fold extreme registers by octaves
 // and allow each hand time to release before moving to a new position.
-export function arrange(bytes){
-  const song=new midi.Midi(bytes)
-  const all=song.tracks.filter(t=>!t.instrument.percussion).flatMap(t=>t.notes)
-    .filter(n=>n.midi>=21&&n.midi<=108&&n.duration>.025&&n.velocity>0&&Number.isFinite(n.time+n.duration))
-    .sort((a,b)=>a.time-b.time||a.midi-b.midi)
-  if(all.length>60000)throw Error('曲谱过密')
-  const clip=excerpt(all,song.header)
+export function arrange(bytes,start=null){
+  const data=readMidi(bytes)
+  if(start===null)start=recommend(data)
+  if(!Number.isFinite(start)||start<0||start>data.maxStart)throw Error('起点超出可选范围')
+  const clip=data.notes.filter(n=>n.time>=start&&n.time<start+19)
+  if(clip.length<10)throw Error('所选片段音符不足，请调整起点')
   const groups=[]
   for(const n of clip){
-    if(!groups.length||n.time-groups.at(-1).time>.045)groups.push({time:n.time,keys:new Map()})
+    const time=n.time-clip[0].time
+    if(!groups.length||time-groups.at(-1).time>.045)groups.push({time,keys:new Map()})
     const keys=groups.at(-1).keys
     if(!keys.has(n.midi)||keys.get(n.midi).velocity<n.velocity)keys.set(n.midi,n)
   }

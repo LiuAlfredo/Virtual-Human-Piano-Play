@@ -15,7 +15,7 @@ header div{display:flex;align-items:center;gap:12px;font-size:18px;letter-spacin
 header svg{width:38px;height:38px}
 header small{font:13px Consolas,monospace;letter-spacing:2px}
 small,footer,.meta,#count{color:#a0b4cb;font-size:13px}
-section{display:grid;grid-template-columns:minmax(375px,31%) minmax(0,1fr);gap:3.4vw;margin-top:4vh}
+section{display:grid;grid-template-columns:minmax(295px,28%) minmax(0,1fr);gap:2.6vw;margin-top:3.2vh}
 aside,article{min-width:0}
 h1,h2,h3{font-size:20px;font-weight:500;letter-spacing:1px;margin:0}
 h1{margin-bottom:15px}
@@ -32,11 +32,11 @@ input::placeholder{color:#95a6bb}
 form svg{margin-left:9px;width:18px;color:#92bed6}
 .primary{background:#96e6ff;color:#00283b;border-radius:7px;padding:10px 21px;font-weight:600;white-space:nowrap}
 .primary:hover{background:#caf3ff}
-.tabs{gap:7px;margin:14px 0 15px;flex-wrap:wrap}
-.tabs button,#reset{padding:4px 10px;font-size:13px;border-radius:13px;background:#ffffff09;color:#b5c7dc}
+.tabs{gap:4px;margin:14px 0 15px;flex-wrap:wrap}
+.tabs button,#reset{padding:4px 8px;font-size:13px;border-radius:13px;background:#ffffff09;color:#b5c7dc}
 .tabs button[aria-pressed=true],.tabs button:hover,#reset:hover{background:#60d9ff22;color:#93e8ff}
 #summary{margin:4px 0 9px;min-height:29px}
-#list{max-height:clamp(305px,53vh,640px);overflow-y:auto;scrollbar-color:#365167 transparent;scrollbar-width:thin}
+#list{max-height:clamp(221px,38vh,402px);overflow-y:auto;scrollbar-color:#365167 transparent;scrollbar-width:thin}
 .result{padding:12px 10px 10px 15px;border:1px solid transparent;border-bottom-color:#ffffff16;border-radius:7px;gap:3px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto}
 .result:hover{background:#ffffff08}
 .result.selected{border-color:#54d5ff61;background:linear-gradient(95deg,#1b526f77,#16374a42);box-shadow:inset 3px 0 #5fdefc}
@@ -49,25 +49,82 @@ a:hover{text-decoration:underline}
 .go:hover:not(:disabled){background:#95e5ff;color:#00283b}
 #hint{font-size:13px;color:#a6bbd3;line-height:1.85;margin:16px 0}
 #hint button{padding:0 5px;color:#93e8ff}
-figure{margin:0;background:#020612;aspect-ratio:16/9;border:1px solid #344054;overflow:hidden;border-radius:12px;box-shadow:0 18px 60px #0005;position:relative}
-video,#poster{position:absolute;inset:0;width:100%;height:100%}
-#sample{position:absolute;top:0;left:0;width:49%;height:35%;padding:4% 5%;background:radial-gradient(ellipse at top left,#020717 50%,transparent 76%);color:#b9e7ff;font-size:14px}
-#details{margin-top:19px;flex-wrap:wrap}
-#details>div:first-child{min-width:0;flex:1 1 175px}
+
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(315px,46%);gap:2.6vw;align-items:start}
+#stage,#setup{min-width:0}
+figure{margin:0 auto;background:#020612;aspect-ratio:9/16;width:min(100%,40.5vh);border:1px solid #344054;overflow:hidden;border-radius:14px;box-shadow:0 18px 60px #0005;position:relative}
+video,#poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#sample{position:absolute;bottom:3%;padding:5px 11px;background:#08111fd6;color:#c8e4fc;font-size:12px;left:50%;transform:translateX(-50%);white-space:nowrap;border-radius:15px}
+#stage .row{margin-bottom:14px;gap:4px}
+#stage h2{font-size:16px}
+#details{min-width:0}
 #title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#save{margin-right:16px;font-size:14px}
+#part{display:block;font-size:12px;margin-top:3px;color:#88a9c8}
+#stage #exports{justify-content:center;gap:8px 16px;font-size:13px;flex-wrap:wrap;margin-top:15px}
+#save{font-weight:600}
+#folder{color:#94e3ff;font-size:13px;padding:0}
 progress{width:100%;height:6px;accent-color:#77e5ff;display:block;margin:16px 0 8px}
-#note{color:#a0c3d3;margin:10px 0;font-size:14px;overflow-wrap:anywhere}
-#note.error{color:#ffbe95}
-#models{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-#models button{border:1px solid #ffffff1c;border-radius:9px;padding:0;overflow:hidden;position:relative;text-align:left}
-#models button:hover{border-color:#fff7}
-#models button[aria-pressed=true]{border-color:#87eeff;box-shadow:0 0 14px #32d2ff25}
-#models img{display:block;width:100%;aspect-ratio:2.1;object-fit:cover;object-position:50% 100%}
-#models span{position:absolute;bottom:0;left:0;width:100%;padding:28px 11px 6px;background:linear-gradient(transparent,#020712ed);letter-spacing:2px}
-#models button[aria-pressed=true] span{color:#98ecff}
-footer{padding-top:16px;margin-top:4vh;border-top:1px solid #ffffff18;flex-wrap:wrap}
-@media(max-width:900px){section{grid-template-columns:1fr;gap:20px}#list{max-height:260px}header small{display:none}#models{gap:6px}#models img{aspect-ratio:1.3}#models span{padding:16px 7px 4px;font-size:13px}#details{gap:9px}#save{margin-right:9px}.primary{padding:9px 13px}#sample{font-size:11px}}
+#note,#feedback{color:#a0c3d3;margin:10px 0;font-size:13px;overflow-wrap:anywhere}
+#note.error,#feedback.error{color:#ffbe95}
+#models,#themes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cards button{border:1px solid #ffffff1c;border-radius:8px;padding:0;overflow:hidden;position:relative;text-align:left}
+.cards button:hover{border-color:#fff7}
+.cards button[aria-pressed=true]{border-color:#87eeff;box-shadow:0 0 0 1px #87eeff}
+.cards img{display:block;width:100%;height:clamp(58px,8.5vh,92px);object-fit:cover;object-position:50% 100%}
+#themes img{object-position:50% 32%;height:clamp(50px,7.5vh,74px)}
+.cards span{position:absolute;bottom:0;left:0;width:100%;padding:24px 8px 5px;background:linear-gradient(transparent,#020712f5);letter-spacing:1px;font-size:13px;text-shadow:0 0 5px #000}
+.cards button[aria-pressed=true] span{color:#98ecff}
+.choices{display:flex;padding:3px;gap:3px;background:#0004;border:1px solid #ffffff20;border-radius:9px}
+.choices button{flex:1;color:#a0b4cb;font-size:14px;white-space:nowrap;border-radius:6px;padding:6px}
+.choices [aria-pressed=true],.choices button:hover{background:#27608177;color:#a3ecff}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:13px;color:#a8bed5}
+label>input:not([type=checkbox]),#from{display:block;margin-top:5px;background:#0003;border:1px solid #ffffff26;border-radius:7px;padding:7px 10px;color:#e4edff;width:100%;font-size:14px}
+label>input:focus,#from:focus{border-color:#87eeff!important}
+#loop{vertical-align:-2px;width:15px;height:15px;margin:0 6px 0 0}
+input{accent-color:#8eeaff}
+#listenBox{border-top:1px solid #ffffff21;padding-top:14px;margin-top:14px}
+#listenBox small{display:block;margin:6px 0}
+#mode button{flex:auto;padding:6px 10px;min-width:max-content}
+#clip{padding:5px 0}
+#start{width:100%;padding:0;margin:12px 0 2px}
+#from{width:94px;flex:none;margin:0;font-variant-numeric:tabular-nums}
+#listen,#preview{white-space:nowrap}
+#listen{width:100%;margin-top:10px}
+audio{width:100%;height:38px;margin-top:10px;color-scheme:dark}
+#setup .row h3{margin:0}
+#setup>.row{margin:18px 0 9px;flex-wrap:wrap}
+#setup>.row:first-child{margin-top:0}
+#render{width:100%;margin-top:20px}
+article.landscape{grid-template-columns:1fr}
+.landscape figure{aspect-ratio:16/9;width:min(100%,84vh)}
+.landscape #setup{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;align-items:start}
+.landscape #setup>.row,.landscape #setup>.fields,.landscape #setup>h3:first-of-type{grid-column:1}
+.landscape #looks{grid-column:2;grid-row:1/6}
+.landscape #looks h3:first-child{margin-top:0}
+.landscape #render,.landscape #note,.landscape progress{grid-column:1/-1}
+footer{padding:16px 0;margin-top:3vh;border-top:1px solid #ffffff18;flex-wrap:wrap}
+@media(min-width:946px){
+  aside:has(#clip:not([hidden])) #list{max-height:clamp(150px,100vh - 690px,400px)}
+  #list{max-height:clamp(186px,100vh - 555px,460px)}
+  .result.selected{scroll-margin-block:6px}
+}
+@media(min-width:946px) and (max-height:810px){
+  main{padding:14px 0}
+  header{padding-bottom:10px}
+  section{margin-top:16px}
+  .tabs,#hint,#listenBox{margin:8px 0}
+  #listenBox{padding-top:9px}
+  .result{padding:7px 9px}
+  #summary{margin-bottom:4px}
+  #listenBox small{margin:3px 0}
+  #listen{margin-top:6px}
+  #setup h3{margin:13px 0 8px}
+  figure{width:min(100%,38.5vh)}
+}
+@media(max-width:1150px){main{width:95vw}section{grid-template-columns:280px 1fr;gap:2vw}article{gap:2vw;grid-template-columns:minmax(0,1fr) minmax(290px,48%)}.tabs button{padding:4px 6px}.choices button{font-size:13px;padding:6px 3px}.primary{padding:9px 13px}#models,#themes{gap:6px}}
+@media(max-width:945px){section{grid-template-columns:1fr;gap:25px}#list{max-height:204px}header small{display:none}#hint{margin-bottom:0}#listenBox{margin-top:12px}aside{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}aside>*{grid-column:1}#listenBox{grid-column:2;grid-row:1/7;border:none;padding:0;margin:0}}
+@media(max-width:650px){main{width:92vw}aside,article,.landscape #setup{display:block}#listenBox,#setup,.landscape #looks{margin-top:20px}#stage{max-width:100%}figure{width:min(100%,36vh)}}
 </style>
 <main>
 <header><div><svg viewBox="0 0 40 40" fill="none" stroke-width="3"><path stroke="#65dfff" d="M4 30 17 5l6 12-7 13Z"/><path stroke="#ffb568" d="M20 34l9-17 8 17Z"/></svg>棱镜 · 钢琴影室</div><small>PRISM &nbsp; / &nbsp; PIANO STUDIO</small></header>
@@ -83,18 +140,53 @@ footer{padding-top:16px;margin-top:4vh;border-top:1px solid #ffffff18;flex-wrap:
 <div class="row" id="summary"><span id="count" role="status"></span><button id="reset" hidden>清空</button></div>
 <div id="list"></div>
 <p id="hint"></p>
+
+<div id="listenBox">
+<div class="row"><h2>演奏片段</h2>
+<div class="choices" id="mode" role="group" aria-label="选段方式"><button value="auto" aria-pressed="true">自动</button><button value="manual" aria-pressed="false">手动选段</button></div></div>
+<small id="tip"></small>
+<div id="clip" hidden>
+<div class="row"><label for="from">起点（秒）</label><input id="from" type="number" min="0" step="0.1" value="0"></div>
+<input aria-label="调整起点" type="range" id="start" min="0" value="0" step="0.1">
+<div class="row"><small>0:00</small><small id="limit"></small></div>
+</div>
+<button class="go" id="listen">试听 20 秒</button>
+<audio controls hidden></audio>
+<div id="feedback" role="status"></div>
+</div>
 </aside>
 <article>
-<figure><img id="poster" alt="钢琴造型预览"><div id="sample" hidden>琴型示意 · 生成后可播放</div><video controls playsinline hidden></video></figure>
-<div class="row" id="details"><div><h2 id="title"></h2><small id="part"></small></div>
-<div><button id="folder" hidden style="color:#94e3ff;font-size:14px;margin-right:10px">打开成片文件夹</button><a id="save" hidden download>另存视频</a><button id="render" class="primary" disabled>生成 20 秒视频</button></div></div>
+<div id="stage">
+<div class="row"><div id="details"><h2 id="title"></h2><small id="part"></small></div>
+<button class="go" id="preview">预览封面</button></div>
+<figure><img id="poster" alt="效果预览"><div id="sample">主题示意</div><video controls playsinline hidden></video></figure>
+<div class="row" id="exports"><a id="save" hidden download>另存视频</a><a id="douyin" hidden download>抖音封面</a><a id="tiktok" hidden download>TikTok 封面</a><button id="folder" hidden>打开成片文件夹</button></div>
+</div>
+<div id="setup">
+<div class="row"><h2>出片设置</h2><label><input type="checkbox" id="loop" checked>无缝循环</label></div>
+<div class="fields">
+<div class="choices" id="format" role="group" aria-label="画幅"><button value="portrait">竖屏 9:16</button><button value="landscape">横屏 16:9</button></div>
+<div class="choices" id="platform" role="group" aria-label="发布平台"><button value="douyin">抖音</button><button value="tiktok">TikTok</button></div>
+</div>
+<h3>片头与封面</h3>
+<div class="fields">
+<label>抖音主标题<input id="zh" maxlength="128"></label>
+<label>TikTok 主标题<input id="en" maxlength="128"></label>
+</div>
+<div id="looks">
+<h3>钢琴造型</h3><div id="models" class="cards"></div>
+<h3>视觉主题</h3><div id="themes" class="cards"></div>
+</div>
+<button id="render" class="primary" disabled>生成 2K 视频</button>
 <progress aria-label="渲染进度" max="1200" value="0" hidden></progress><div role="status" id="note"></div>
-<h3>钢琴造型</h3><div id="models"></div>
+</div>
 </article>
 </section>
-<footer><span>本机渲染　·　1920 × 1080　 /　60 fps　 /　MP4</span><span>仅使用有权使用的曲谱　·　成片保存在 exports 文件夹</span></footer>
+<footer><span id="spec"></span><span>仅使用有权使用的曲谱　·　成片及双平台封面保存在 exports 文件夹</span></footer>
 </main>
-<script>
+<script type="module">
+import {sound} from './audio.js'
+import {edition,dimensions} from './publish.mjs'
 const $=s=>document.querySelector(s)
 const desktop=window.chrome?.webview
 if(desktop){
@@ -107,57 +199,192 @@ function element(tag,text,cls){
   if(cls)el.className=cls
   return el
 }
-let selected,style='orbit',movie='',songs,job,models,files,sources,submitting=false
-let query='',filter='all',matches={},failed=[],request,offline=false,expired=''
+let selected,style='orbit',movie='',songs,job,models,files,sources,themes,submitting=false
+let query='',filter='all',matches={},failed=[],request,offline=false
+let options,range,revision=0,loading=false,loadingRange=false
+let showingCover=false
+const audio=$('audio'),video=$('video')
+const feedback=(msg='',error=false)=>{
+  $('#feedback').textContent=msg
+  $('#feedback').classList.toggle('error',error)
+}
+function stopAudio(){
+  revision++
+  loading=false
+  loadingRange=false
+  audio.pause()
+  if(audio.src)URL.revokeObjectURL(audio.src)
+  audio.removeAttribute('src')
+  audio.hidden=true
+  feedback()
+}
+video.onplay=()=>audio.pause()
+audio.onplay=()=>video.pause()
+function select(song,restore){
+  if(selected?.id===song.id&&!restore)return
+  stopAudio()
+  range=null
+  showingCover=false
+  selected=song
+  $('#zh').value=restore?.zh||song.zh
+  $('#en').value=restore?.en||song.en
+  options={format:'portrait',platform:'douyin',loop:true,theme:'original',...options,
+    zh:song.zh,en:song.en,start:null,...restore}
+  $('#loop').checked=options.loop
+  if(options.start!==null)manual(options.start)
+}
+const press=(group,value)=>{
+  for(const b of $(group).children)b.setAttribute('aria-pressed',b.value===value)
+}
+const key=()=>edition(selected,style,options)
 function show(){
   const model=models.find(m=>m.id===style)
-  const key=selected.id+'-'+style
-  const file=files.find(f=>f.startsWith(key+'-'))||''
+  const theme=themes.find(t=>t.id===options.theme)
+  const portrait=options.format==='portrait'
+  const name=key()
+  const same=job&&edition(job.song,job.style,job.options)===name
   const busy=job?.state==='working'
+  const cover=same&&job.state==='done'&&job.cover
+  const legacy=!portrait&&!options.loop&&options.platform==='douyin'&&options.theme==='original'&&options.start===null&&options.zh===selected.zh&&options.en===selected.en
+  const file=files.find(f=>f.startsWith(name+'-')&&/^\d+\.mp4$/.test(f.slice(name.length+1)))||
+    (legacy&&files.find(f=>f.startsWith(selected.id+'-'+style+'-')&&f.split('-').length===3))||''
   for(const row of $('#list').children){
     const pick=row.querySelector('.pick'),btn=row.querySelector('.go')
     pick.setAttribute('aria-pressed',pick.value===selected.id)
     row.classList.toggle('selected',pick.value===selected.id)
-    btn.disabled=busy||submitting||offline
-    btn.textContent=busy&&pick.value===job.id?Math.round(job.frame/12)+'%':'生成'
+    btn.disabled=busy||submitting||offline||loadingRange
+    btn.textContent=busy&&pick.value===job.id?(job.preview?'预览中':Math.round(job.frame/12)+'%'):'生成'
   }
-  for(const btn of $('#models').children)btn.setAttribute('aria-pressed',btn.value===style)
+  for(const [id,value] of Object.entries({models:style,themes:options.theme,format:options.format,platform:options.platform,mode:options.start===null?'auto':'manual'}))press('#'+id,value)
+  $('article').classList.toggle('landscape',!portrait)
   $('#title').textContent=selected.title||selected.zh
   $('#title').title=$('#title').textContent
-  $('#part').textContent=[selected.author,selected.part,model.name].join('　/　')
-  const poster=(selected.source?'canon-'+style:key)+'.jpg'
-  if($('#poster').getAttribute('src')!==poster)$('#poster').src=poster
-  $('#poster').hidden=!!file
-  $('#sample').hidden=!!file||!selected.source
+  $('#part').textContent=[model.name,theme.name,portrait?'竖屏 9:16':'横屏 16:9',options.platform==='douyin'?'抖音':'TikTok'].join(' · ')
+  $('#spec').textContent='本机渲染　·　'+dimensions(options.format).join(' × ')+'　/　60 fps　/　20 秒　/　MP4'
+  $('#clip').hidden=!range||options.start===null
+  $('#tip').textContent=loadingRange?'正在读取曲谱时长…':options.start===null?
+    (selected.source?'按曲谱密度自动选段。试听谱可能只有前奏。':'播放内置编曲，可选任意起点试听。'):
+    selected.source?'曲谱 '+range?.duration.toFixed(1)+' 秒，从所选位置取最多 19 秒，保留琴音余韵。':'从下一组音符开始，曲尾接回开头，演奏一轮。'
+  $('#listen').textContent=loading?'正在混音…':audio.hidden?'试听 20 秒':'重新试听'
+  $('#listen').disabled=loading||loadingRange||offline
+  $('#mode [value=manual]').disabled=loadingRange||offline
+  const sample=portrait?'themes/'+options.theme+'.jpg':(selected.source?'canon':selected.id)+'-'+style+'.jpg'
+  const poster=cover||sample
+  if(movie!==file)showingCover=false
+  const withCovers=file.startsWith(name+'-')
+  const image=withCovers?file.replace(/\.mp4$/,'-'+options.platform+'.jpg'):poster
+  if($('#poster').getAttribute('src')!==image)$('#poster').src=image
+  $('#sample').hidden=!!file||!!cover
+  $('#sample').textContent=(portrait?'主题':'琴型')+'示意 · 点「预览封面」查看实际效果'
+  $('#preview').hidden=!!file&&!withCovers
+  $('#preview').textContent=showingCover?'返回视频':'预览封面'
+  $('#poster').hidden=!!file&&!showingCover
+  video.hidden=!file||showingCover
   if(movie!==file){
     movie=file
-    const v=$('video')
-    v.hidden=$('#save').hidden=!movie
+    $('#save').hidden=!movie
+    const label=options.zh.replace(/[\\/:*?"<>|]/g,' ').slice(0,60)+' · '+model.name+' · '+theme.name
+    for(const platform of ['douyin','tiktok']){
+      const link=$('#'+platform)
+      link.hidden=!withCovers
+      if(withCovers){
+        link.href=file.replace(/\.mp4$/,'-'+platform+'.jpg')
+        link.download=label+' · '+platform+'.jpg'
+      }
+    }
     if(movie){
-      if(selected.source)v.removeAttribute('poster')
-      else v.poster=poster
-      v.src=movie
+      if(withCovers)video.poster=$('#'+options.platform).href
+      else video.removeAttribute('poster')
+      video.src=movie
+      video.loop=withCovers&&options.loop
       $('#save').href=movie
-      $('#save').download=selected.zh.replace(/[\\/:*?"<>|]/g,' ')+' · '+model.name+'.mp4'
-    }else{v.removeAttribute('src');v.load()}
+      $('#save').download=label+' · '+options.platform+'.mp4'
+    }else{video.removeAttribute('src');video.load()}
   }
-  $('#render').disabled=busy||submitting||offline
+  $('#render').disabled=$('#preview').disabled=busy||submitting||offline||loadingRange
+  $('#render').textContent='生成 '+(portrait?'竖屏':'横屏')+'视频'
   $('progress').hidden=!busy
-  $('progress').value=job?.frame||0
-  const same=job?.id===selected.id&&job?.style===style
+  if(job?.preview&&busy)$('progress').removeAttribute('value')
+  else $('progress').value=job?.frame||0
   const note=$('#note')
-  note.classList.toggle('error',offline||selected.id===expired||same&&job.state==='error')
+  note.classList.toggle('error',offline||same&&job.state==='error')
   note.textContent=offline?'本地服务已断开，请重新启动钢琴影室。':
-    selected.id===expired?'搜索结果已过期，请重新搜索。':
-    busy?'《'+job.song.zh+'》'+job.stage+'　'+(job.frame?Math.round(job.frame/12)+'%':'')+(desktop?'　请保持影室开启':'　请保持启动窗口开启'):
-    same&&job.state==='error'?(job.error||'这份曲谱未能完成渲染')+'，请重试或选择其他版本。':
-    movie?'已生成 · 20 秒　可直接播放或另存视频。':
-    selected.source?'将自动取谱、选段并编排双手指法。':'当前为画面预览，生成后可播放。'
-  if(job?.state==='done'&&!same){
+    busy?'《'+job.song.zh+'》'+job.stage+'　'+(job.frame?Math.round(job.frame/12)+'%':'')+'　请保持影室开启':
+    same&&job.state==='error'?(job.error||'这份曲谱未能完成渲染')+'，请重试或调整选段。':
+    movie?(withCovers?'已生成 · 20 秒　可直接播放或另存。':'已加载历史横屏视频。点生成可按新设置重新出片。'):
+    cover?'已按当前片段和平台绘制预览。':'按所选平台排版片头，同时导出两张独立封面。'
+  if(job?.state==='done'&&!same&&!job.preview){
     const open=element('button','查看刚生成的《'+job.song.zh+'》','go')
-    open.onclick=()=>{selected=job.song;style=job.style;show()}
+    open.onclick=()=>{style=job.style;select(job.song,job.options);show()}
     note.append(' ',open)
   }
+}
+async function post(action){
+  const res=await fetch('/'+action+'/'+selected.id+'/'+style,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(options)})
+  if(res.status===404)throw Error('搜索结果已过期，请重新搜索。')
+  if(res.status===409)throw Error('正在渲染，请稍后重试。')
+  if(!res.ok)throw Error((await res.text())||'曲谱读取失败')
+  return res
+}
+function moveStart(value){
+  stopAudio()
+  options.start=Math.max(0,Math.min(+$('#start').max,Math.round(Number(value)*10)/10))
+  $('#start').value=$('#from').value=options.start
+  show()
+}
+async function manual(from){
+  stopAudio()
+  const id=revision
+  loadingRange=true
+  show()
+  try{
+    const info=range||await (await post('range')).json()
+    if(id!==revision)return
+    range=info
+    const limit=Math.floor(range.maxStart*10)/10
+    $('#from').max=$('#start').max=limit
+    $('#limit').textContent='最晚起点 '+limit.toFixed(1)+' 秒'
+    moveStart(from??range.autoStart)
+  }catch(e){
+    if(id===revision){feedback(e.message,true);options.start=null}
+  }finally{if(id===revision){loadingRange=false;show()}}
+}
+$('#mode [value=manual]').onclick=()=>manual(options.start)
+$('#mode [value=auto]').onclick=()=>{stopAudio();options.start=null;show()}
+$('#from').onchange=e=>moveStart(e.target.value)
+$('#start').oninput=e=>moveStart(e.target.value)
+$('#loop').onchange=e=>{stopAudio();options.loop=e.target.checked;show()}
+for(const id of ['platform','format']){
+  for(const btn of $('#'+id).children)btn.onclick=()=>{options[id]=btn.value;show()}
+}
+for(const id of ['zh','en'])$('#'+id).oninput=e=>{options[id]=e.target.value.trim()||selected[id];show()}
+
+// Use the export mix verbatim. Wrap its stereo PCM in a WAV header for native seeking.
+function wav(pcm){
+  const bytes=Uint8Array.fromBase64(pcm)
+  const header=new DataView(new ArrayBuffer(44))
+  const tag=(offset,value)=>new Uint8Array(header.buffer,offset,4).set(new TextEncoder().encode(value))
+  tag(0,'RIFF');tag(8,'WAVE');tag(12,'fmt ');tag(36,'data')
+  for(const [offset,value] of [[4,bytes.length+36],[16,16],[24,48000],[28,192000],[40,bytes.length]])header.setUint32(offset,value,true)
+  for(const [offset,value] of [[20,1],[22,2],[32,4],[34,16]])header.setUint16(offset,value,true)
+  return URL.createObjectURL(new Blob([header,bytes],{type:'audio/wav'}))
+}
+$('#listen').onclick=async()=>{
+  stopAudio()
+  const id=revision
+  loading=true
+  show()
+  try{
+    const data=await (await post('listen')).json()
+    if(id!==revision)return
+    const pcm=await sound(data)
+    if(id!==revision)return
+    audio.src=wav(pcm)
+    audio.hidden=false
+    audio.loop=options.loop
+    await audio.play()
+  }catch(e){if(id===revision)feedback(e.message,true)}
+  finally{if(id===revision){loading=false;show()}}
 }
 function list(){
   const rows=$('#list'),hint=$('#hint')
@@ -174,7 +401,7 @@ function list(){
     const pick=element('button',s.title||s.zh,'pick')
     pick.title=pick.textContent
     pick.value=s.id
-    pick.onclick=()=>{selected=s;show()}
+    pick.onclick=()=>{select(s);show()}
     const meta=element('div','','meta')
     if(s.source){
       const link=element('a',s.author+' ↗')
@@ -200,7 +427,7 @@ function list(){
     const errors=failed.filter(k=>keys.includes(k))
     if(errors.length)hint.append(errors.map(k=>sources[k]).join('、')+' 暂时不可用。')
     if(!items.length&&!pending.length)hint.append('未找到可用曲谱，试试歌手名、简称或英文名。')
-    if(items.length)hint.append('点「生成」直接出片。试听谱可能只含前奏。')
+    if(items.length)hint.append('点曲名试听或选段，点「生成」直接出片。')
   }
   show()
 }
@@ -222,7 +449,6 @@ function runSearch(){
     .then(rows=>{
       if(signal.aborted)return
       matches[source]=rows
-      if(rows.some(row=>row.id===expired))expired=''
     })
     .catch(()=>{if(!signal.aborted){failed.push(source);matches[source]=[]}})
     .finally(()=>{if(!signal.aborted)list()})
@@ -234,10 +460,9 @@ $('#query').oninput=()=>{if(query&&!$('#query').value)runSearch()}
 async function refresh(){
   const res=await fetch('/status')
   if(!res.ok)throw Error()
-  ;({songs,job,models,files,sources}=await res.json())
+  ;({songs,job,models,files,sources,themes}=await res.json())
   offline=false
   if(!selected){
-    selected=job?.song||songs[0]
     style=job?.style||style
     $('#search').disabled=false
     for(const [key,name] of Object.entries({all:'全部',...sources})){
@@ -256,7 +481,19 @@ async function refresh(){
       btn.onclick=()=>{style=m.id;show()}
       $('#models').append(btn)
     }
+    for(const t of themes){
+      const btn=element('button'),img=element('img')
+      btn.value=t.id
+      img.alt=''
+      img.src='themes/'+t.id+'.jpg'
+      btn.append(img,element('span',t.name))
+      btn.onclick=()=>{options.theme=t.id;show()}
+      $('#themes').append(btn)
+    }
+    select(job?.song||songs.find(s=>s.id==='cascade'),job?.options)
     list()
+    const row=$('#list .selected')
+    if(row)$('#list').scrollTop=row.offsetTop-$('#list').offsetTop-$('#list').clientHeight/2+row.offsetHeight/2
   }else show()
 }
 function disconnected(){
@@ -264,20 +501,25 @@ function disconnected(){
   if(selected)show()
   else $('#note').textContent=desktop?'服务连接失败，请重新打开影室。':'请从启动钢琴影室.cmd 打开本页。'
 }
-async function generate(song){
-  if(submitting||offline||job?.state==='working')return
-  selected=song
+async function generate(song,action='render'){
+  if(submitting||offline||job?.state==='working'||loadingRange)return
+  select(song)
   submitting=true
   show()
   try{
-    const res=await fetch('/render/'+song.id+'/'+style,{method:'POST'})
-    if(res.status===404){expired=song.id;return}
-    if(!res.ok&&res.status!==409)throw Error()
+    await post(action)
     await refresh()
-  }catch{disconnected()}
+  }catch(e){feedback(e.message,true)}
   finally{submitting=false;show()}
 }
 $('#render').onclick=()=>generate(selected)
+$('#preview').onclick=()=>{
+  if(movie){
+    video.pause()
+    showingCover=!showingCover
+    show()
+  }else generate(selected,'cover')
+}
 refresh().catch(disconnected)
 setInterval(()=>refresh().catch(disconnected),1500)
 </script>

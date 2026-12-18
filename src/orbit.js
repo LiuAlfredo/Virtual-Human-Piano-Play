@@ -1,12 +1,6 @@
 import * as T from 'three'
 import {horizon} from './horizon'
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js'
-import {RenderPass} from 'three/addons/postprocessing/RenderPass.js'
-import {OutputPass} from 'three/addons/postprocessing/OutputPass.js'
-import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js'
-
-const noise=`
+export const noise=`
   float hash(vec2 p){
     vec3 p3=fract(p.xyx*vec3(.1031,.103,.0973));
     p3+=dot(p3,p3.yzx+33.33);
@@ -29,15 +23,15 @@ const noise=`
 `
 
 // A light field extending well beyond the instrument, with slow parallax and a halo behind the keys.
-export function orbit(scene,renderer,camera,width,height,notes){
+export function orbit(scene,aspect,loop){
   const time={value:0},beat={value:0}
   const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    depthTest:false,depthWrite:false,uniforms:{time,beat},
+    depthTest:false,depthWrite:false,uniforms:{time,beat,aspect:{value:aspect}},
     vertexShader:`varying vec2 v;
     void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}`,
     fragmentShader:noise+`
     varying vec2 v;
-    uniform float time,beat;
+    uniform float time,beat,aspect;
     float stars(vec2 pos,float size){
       vec2 p=pos*size;
       vec2 cell=floor(p);
@@ -48,7 +42,7 @@ export function orbit(scene,renderer,camera,width,height,notes){
         .65*exp(-r*r*1.68)+.066*exp(-r*.65)+step(.992,seed)*2.*exp(-r*r*.28));
     }
     void main(){
-      vec2 p=(v-.5)*vec2(1.78,1.);
+      vec2 p=(v-.5)*vec2(aspect,1.);
       vec2 uv=p+vec2(.16*sin(time*.18),.11*cos(.27*time));
       float n=fbm(uv*3.4+time*.017);
       float dust=fbm(uv*8.+n*2.);
@@ -98,97 +92,17 @@ export function orbit(scene,renderer,camera,width,height,notes){
       float spectrum=(11.+beat*23.)*(.5+.5*wave)*(.25+hash(vec2(floor(a*180.),45.)));
       field+=.35*sectors(a,180.,.26)*(1.-smoothstep(209.,212.,r))*(1.-smoothstep(spectrum,spectrum+2.,210.-r));
       field+=.046*shell;
-      vec3 glow=col*field*(.17+beat*.13);
+      vec3 glow=col*field*(.071+beat*.065);
       gl_FragColor=vec4(glow,1.);
     }`
   }))
-  rings.position.set(613,-5,-218)
+  rings.position.set(613,210,-510)
   rings.rotation.x=-1.04
   scene.add(rings)
   horizon(scene,noise,time,beat)
-  // A suspended plasma sphere and two independently precessing orbital paths.
-  const core=new T.Group()
-  core.position.set(613,41,-266)
-  scene.add(core)
-  const crystal=new T.Mesh(new T.SphereGeometry(27,72,48),new T.ShaderMaterial({
-    uniforms:{time,beat},transparent:true,
-    vertexShader:`varying vec3 N,V;
-      void main(){vec4 p=modelViewMatrix*vec4(position,1.);V=-p.xyz;N=normalMatrix*normal;gl_Position=projectionMatrix*p;}`,
-    fragmentShader:noise+`
-      uniform float time,beat;varying vec3 N,V;
-      void main(){
-        vec3 n=normalize(N);
-        vec2 p=n.xy;
-        float d=length(p);
-        float fr=pow(1.-abs(dot(n,normalize(V))),2.);
-        float a=time*.37-2.*d;
-        vec2 uv=mat2(cos(a),sin(a),-sin(a),cos(a))*p;
-        float plasma=fbm(uv*4.+fbm(uv*2.+time*.17));
-        float spiral=pow(.5+.5*cos(atan(uv.y,uv.x)*3.+plasma*9.-time),4.);
-        vec3 tint=mix(vec3(.018,.53,1.),vec3(.75,.025,1.),smoothstep(-.83,.83,p.x));
-        vec3 rgb=tint*(.003+pow(plasma,3.)*.11+fr*2.6+spiral*plasma*.026)
-          +vec3(1.,.69,.32)*fr*(.3+3.5*max(0.,n.y+n.x*.4));
-        gl_FragColor=vec4(rgb,.96);
-      }`
-  }))
-  core.add(crystal)
-  const loops=[0,1].map(i=>{
-    const m=new T.Mesh(new T.TorusGeometry(48+i*11,.24,8,128),new T.MeshBasicMaterial({color:i?0xd48ffe:0x63c7ff}))
-    const star=new T.Mesh(new T.SphereGeometry(1.45,16,10),new T.MeshBasicMaterial({color:new T.Color(2,3,5)}))
-    star.position.x=48+i*11
-    m.add(star)
-    core.add(m)
-    return m
-  })
-  const bed=new T.Group()
-  scene.add(bed)
-  bed.position.x=613
-  const dark=new T.MeshStandardMaterial({color:0x05091c,metalness:.87,roughness:.18})
-  const chrome=new T.MeshPhysicalMaterial({color:0x344887,metalness:.78,roughness:.14,clearcoat:1})
-  function block(w,h,d,y,z,mat,r){
-    const o=new T.Mesh(new RoundedBoxGeometry(w,h,d,3,r),mat)
-    o.position.set(0,y,z)
-    bed.add(o)
-    return o
-  }
-  block(1260,14,161,-38,-72,dark,5)
-  block(1250,5,160,-51,-72,chrome,2)
-  block(1236,17,16,0,-157,dark,3)
-  const strip=new T.ShaderMaterial({
-    uniforms:{time,beat},
-    vertexShader:`varying float x;void main(){x=position.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform float time,beat;varying float x;
-      void main(){
-        float flow=.5+.5*cos(.019*x-time*2.);
-        vec3 col=mix(vec3(.008,.73,1.),vec3(.72,.017,1.),smoothstep(-360.,360.,x));
-        gl_FragColor=vec4(col*(.36+1.8*pow(flow,7.)+.46*beat),1.);
-      }`
-  })
-  block(1260,1.35,2.1,-35,9,strip,.4)
-  block(1240,1.6,3.,9,-151,strip,.6)
-  for(const dir of [-1,1]){
-    for(let j=0;j<3;j++){
-      const path=new T.CatmullRomCurve3([[0,-65,-70],[185,-68-j*11,-40],[424,-42-j*15,28],[599,-68-j*13,42],[670,-25-j*6,-45],[700,60+j*8,-255],[700,119+j*23,-499]].map(([x,y,z])=>new T.Vector3(dir*x,y,z)))
-      const rail=new T.Mesh(new T.TubeGeometry(path,80,j===1?3.4:1,10,false),j===1?chrome:strip)
-      bed.add(rail)
-    }
-  }
-  const composer=new EffectComposer(renderer,new T.WebGLRenderTarget(width,height,{type:T.HalfFloatType,samples:0}))
-  composer.addPass(new RenderPass(scene,camera))
-  composer.addPass(new UnrealBloomPass(new T.Vector2(width,height),.18,.25,1.06))
-  composer.addPass(new OutputPass())
-  return t=>{
-    time.value=t
-    let pulse=0
-    for(const n of notes)if(t*1000>=n.onMs)pulse+=Math.exp((n.onMs-t*1000)/185)*n.velocity
-    beat.value=Math.min(pulse,1.24)
-    crystal.scale.setScalar(.96+.14*beat.value)
-    core.position.y=61+3*Math.sin(t*1.3)
-    loops.forEach((m,i)=>m.rotation.set(-1.26+i*.24,.19*Math.cos(.27*t+i),t*(i?-.7:.65)))
-    composer.render(0)
+  return (t,pulse)=>{
+    // A single shared oscillation keeps the sky, horizon and their dust in phase.
+    time.value=loop?Math.sin(t*Math.PI/10)*10/Math.PI:t
+    beat.value=pulse
   }
 }
-
-
-
-

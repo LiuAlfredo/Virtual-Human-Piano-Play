@@ -34,12 +34,12 @@ export function horizon(scene,noise,time,beat){
           float thread=exp(-dist*163.)*.073+px(dist,.0001)*.067;
           rgb+=mix(shade,vec3(.9,.57,.26),.45*pow(.5+.5*sin(6.*x+j+time*.72),6.))*thread;
         }
-        rgb*=.75+.24*beat;
+        rgb*=(.75+.24*beat)*(1.-smoothstep(.27,.62,abs(y)));
         gl_FragColor=vec4(rgb,1.);
       }`
   }))
   nebula.rotation.x=-1.04
-  nebula.position.set(616,38,-320)
+  nebula.position.set(616,70,-348)
   scene.add(nebula)
   const pos=[],param=[]
   const random=i=>Math.abs(Math.sin(36.1*i+6.28)*18317.43)%1

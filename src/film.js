@@ -1,71 +1,94 @@
 import {player} from './player'
 import {stage} from './scene'
+import {sound} from './audio'
+import {themes} from './themes.mjs'
 
 const bytes=s=>Uint8Array.fromBase64(s)
-window.setup=async ({song,notes,model,kernel,width,style,fonts})=>{
+window.sound=sound
+
+function lettering(g,width,height,style,options){
+  const portrait=height>width
+  const theme=themes.find(t=>t.id===options.theme)
+  const accent=theme.right?'#'+theme.right.toString(16).padStart(6,'0'):style==='orbit'||style==='aurora'?'#9deeff':'#ffd996'
+  const unit=portrait?width/1080:width/1920
+  const text=(label,font,size,y,max)=>{
+    const face='px '+font+', "Microsoft YaHei", sans-serif'
+    g.font=size+face
+    const fit=max/g.measureText(label).width
+    if(fit<1)g.font=Math.max(size*.55,size*fit)+face
+    if(g.measureText(label).width>max*1.28){
+      const chars=Array.from(label)
+      while(chars.length>1&&g.measureText(chars.join('')+'…').width>max*1.2)chars.pop()
+      label=chars.join('').trimEnd()+'…'
+    }
+    g.fillText(label,0,y,max)
+  }
+  return (platform,cover,opacity)=>{
+    if(opacity<=0)return
+    const english=platform==='tiktok'
+    const primary=english?options.en:options.zh
+    const secondary=english?options.zh:options.en
+    const latin=s=>/^[\x20-\x7fÀ-ž’–—·]+$/.test(s)
+    const mainFont=latin(primary)?'Script':'Brush',subFont=latin(secondary)?'Script':'Brush'
+    g.save()
+    g.globalAlpha=opacity
+    g.scale(unit,unit)
+    const x=portrait?512:76,y=portrait?(cover?407:323):(cover?169:133)
+    const shade=g.createRadialGradient(x,y,36,x,y,portrait?514:589)
+    shade.addColorStop(0,'#010716cf')
+    shade.addColorStop(.5,'#01071688')
+    shade.addColorStop(1,'#01071600')
+    g.fillStyle=shade
+    g.fillRect(0,0,1200,1000)
+    g.translate(x,y)
+    g.textAlign=portrait?'center':'left'
+    g.shadowColor='#01061a'
+    g.shadowBlur=14*unit
+    g.fillStyle='#f7fcff'
+    const size=portrait?(cover?144:110):(cover?111:78)
+    const max=portrait?814:646
+    g.letterSpacing=(mainFont==='Brush'?'4':'0')+'px'
+    text(primary,mainFont,size,0,max)
+    g.letterSpacing='0px'
+    if(secondary!==primary){
+      g.fillStyle=accent
+      text(secondary,subFont,Math.round(size*(subFont==='Script'?.61:.49)),size*.78,max*.91)
+    }
+    if(cover){
+      const y=-size*1.18,r=7
+      g.fillStyle=accent
+      for(const x of portrait?[-1,1]:[1])g.fillRect(x*20,y,x*(portrait?126:180),2)
+      g.translate(0,y)
+      g.rotate(Math.PI*.25)
+      g.fillRect(-r,-r,r*2,r*2)
+    }
+    g.restore()
+  }
+}
+
+window.setup=async ({notes,model,kernel,width,height,style,fonts,options})=>{
   for(const [name,data] of Object.entries(fonts)){
     const font=await new FontFace(name,bytes(data)).load()
     document.fonts.add(font)
   }
-  const height=width*9/16
-  const p=await player(notes,bytes(model).buffer,bytes(kernel))
+  const p=await player(notes,bytes(model).buffer,bytes(kernel),options.loop)
   const audit=p.audit()
-  const draw=stage(p,notes,width,height,style)
+  const draw=stage(p,notes,width,height,style,options)
   const c=document.createElement('canvas')
   c.width=width
   c.height=height
   const g=c.getContext('2d',{alpha:false})
-  const vignette=g.createRadialGradient(width/2,height*.55,height*.19,width/2,height*.5,width*.64)
+  const title=lettering(g,width,height,style,options)
+  const vignette=g.createRadialGradient(width/2,height*.55,Math.min(width,height)*.21,width/2,height*.5,Math.max(width,height)*.64)
   vignette.addColorStop(0,'#03061500')
-  vignette.addColorStop(.6,'#03061538')
-  vignette.addColorStop(1,'#02040bd9')
-  window.frame=t=>{
+  vignette.addColorStop(.6,'#03061530')
+  vignette.addColorStop(1,'#02040bc0')
+  window.frame=(t,cover)=>{
     g.drawImage(draw(t),0,0,width,height)
     g.fillStyle=vignette
     g.fillRect(0,0,width,height)
-    g.save()
-    g.scale(width/1920,width/1920)
-    const shade=g.createRadialGradient(170,110,95,170,110,470)
-    shade.addColorStop(0,'#010716de')
-    shade.addColorStop(.56,'#010716ad')
-    shade.addColorStop(1,'#01071600')
-    g.fillStyle=shade
-    g.fillRect(0,0,720,610)
-    g.shadowColor='#020612'
-    g.shadowBlur=10
-    const ink=g.createLinearGradient(0,55,0,145)
-    ink.addColorStop(0,'#fff')
-    ink.addColorStop(.65,style==='orbit'?'#eef6ff':'#fff7dd')
-    ink.addColorStop(1,style==='orbit'?'#adceff':'#edc787')
-    g.fillStyle=ink
-    g.translate(76,129)
-    g.rotate(-.045)
-    g.letterSpacing='2px'
-    g.font='80px Brush'
-    const title=Array.from(song.zh).length>21?Array.from(song.zh).slice(0,20).join('')+'…':song.zh
-    const titleWidth=Math.min(535,g.measureText(title).width)
-    g.fillText(title,0,0,535)
-    g.letterSpacing='0px'
-    g.font='51px Script'
-    g.fillStyle=style==='aurora'||style==='orbit'?'#99efff':'#ffcf84'
-    const subtitleWidth=Math.min(461,g.measureText(song.en).width)
-    g.fillText(song.en,Math.max(6,(titleWidth-subtitleWidth)*.5),62,461)
-    if(subtitleWidth<titleWidth-86){
-      const gap=(titleWidth-subtitleWidth)/2
-      g.shadowColor=g.fillStyle
-      g.shadowBlur=7
-      for(const x of [gap-26,titleWidth-gap+26]){
-        g.beginPath()
-        g.moveTo(x-11,47)
-        g.quadraticCurveTo(x,46,x,37)
-        g.quadraticCurveTo(x,46,x+11,47)
-        g.quadraticCurveTo(x,48,x,57)
-        g.quadraticCurveTo(x,48,x-11,47)
-        g.fill()
-      }
-    }
-    g.restore()
-    if(t>19.37){
+    title(cover||options.platform,!!cover,cover?1:Math.min(1,t/.23,(2.85-t)/.68))
+    if(!options.loop&&!cover&&t>19.37){
       g.fillStyle='rgba(1,3,12,'+(.91*(1-Math.cos((t-19.37)/.63*Math.PI))*.5)+')'
       g.fillRect(0,0,width,height)
     }
@@ -73,56 +96,3 @@ window.setup=async ({song,notes,model,kernel,width,style,fonts})=>{
   }
   return audit
 }
-
-window.sound=async({samples,notes})=>{
-  const rate=48000,frames=rate*20
-  const ctx=new OfflineAudioContext(2,frames,rate)
-  const bank={}
-  await Promise.all(Object.entries(samples).map(async ([k,v])=>{
-    bank[k]=await ctx.decodeAudioData(bytes(v).buffer)
-  }))
-  const reverb=ctx.createConvolver()
-  const impulse=ctx.createBuffer(2,rate*2,rate)
-  let seed=42
-  for(let c=0;c<2;c++){
-    const ch=impulse.getChannelData(c)
-    for(let i=900;i<ch.length;i++){
-      seed=(Math.imul(seed,1664525)+1013904223)>>>0
-      ch[i]=(seed/2147483648-1)*Math.exp(-i/(rate*.38))
-    }
-  }
-  reverb.buffer=impulse
-  const wet=ctx.createGain()
-  wet.gain.value=.23
-  reverb.connect(wet).connect(ctx.destination)
-  for(const n of notes){
-    const s=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner()
-    const key=Math.round(n.pitch/3)*3
-    s.buffer=bank[key]
-    s.playbackRate.value=2**((n.pitch-key)/12)
-    const at=n.onMs/1000,end=n.offMs/1000
-    const level=n.velocity**1.7
-    gain.gain.setValueAtTime(level,at)
-    gain.gain.setTargetAtTime(.00001,end+.045,n.side==='left'?.32:.20)
-    pan.pan.value=(n.pitch-60)/84
-    s.connect(gain).connect(pan)
-    pan.connect(ctx.destination)
-    pan.connect(reverb)
-    s.start(at)
-    s.stop(end+2)
-  }
-  const mix=await ctx.startRendering()
-  const channels=[mix.getChannelData(0),mix.getChannelData(1)]
-  let peak=0
-  for(const ch of channels)for(const f of ch)peak=Math.max(peak,Math.abs(f))
-  if(!(peak>0))throw Error('无有效音频')
-  const pcm=new Int16Array(frames*2)
-  for(let i=0;i<frames;i++){
-    const norm=29300/peak*Math.min(1,(frames-i)/(rate*.54))
-    for(let k=0;k<2;k++)pcm[2*i+k]=Math.round(channels[k][i]*norm)
-  }
-  return new Uint8Array(pcm.buffer).toBase64()
-}
-
-
-

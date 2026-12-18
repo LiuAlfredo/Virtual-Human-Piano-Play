@@ -18,7 +18,7 @@ const aliases={
   冰雪奇缘:['Frozen'],狮子王:['Lion King'],周杰伦:['Jay Chou'],晴天:['Qing Tian','Sunny Day'],
   七里香:['Qi Li Xiang','Common Jasmine Orange'],青花瓷:['Qing Hua Ci','Blue and White Porcelain'],
   夜曲:['Ye Qu','Nocturne'],月亮代表我的心:['Yue Liang Dai Biao Wo De Xin','The Moon Represents My Heart'],
-  卡农:['Canon in D'],致爱丽丝:['Fur Elise','For Elise'],欢乐颂:['Ode to Joy'],梦中的婚礼:['Mariage d Amour']
+  卡农:['Canon in D'],致爱丽丝:['Fur Elise','For Elise'],欢乐颂:['Ode to Joy'],梦中的婚礼:['Mariage d Amour'],十年:['Ten Years']
 }
 const compact=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
 const artists=new Set(['周杰伦','久石让','宫崎骏'])
@@ -33,7 +33,7 @@ function labels(title){
     const part=name.split(/\s+-\s+/).at(-1)
     return {zh:'天空之城',en:/laputa|castle in the sky/i.test(part)?'Castle in the Sky':part}
   }
-  return {zh:name,en:'Piano Solo'}
+  return {zh:name,en:/[a-z]/i.test(name)&&!/[\u3400-\u9fff]/.test(name)?name:'Piano Solo'}
 }
 const clean=s=>String(s??'').replace(/&#(\d{1,6});/g,(_,n)=>String.fromCodePoint(+n))
   .replaceAll('&amp;','&').replace(/[\u0000-\u001f]/g,' ').replace(/\.midi?$/i,'').trim().slice(0,128)

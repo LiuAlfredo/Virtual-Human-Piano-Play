@@ -6,18 +6,25 @@ const metal=(color,roughness=.23,metalness=.78)=>new T.MeshStandardMaterial({col
 const led=(color,intensity)=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:intensity,metalness:.3,roughness:.24})
 const mid=613.23
 
-export function buildCase(scene,model){
+export function buildCase(scene,model,hues){
   const group=new T.Group()
   group.position.x=mid
   scene.add(group)
+  const space=model==='orbit'
   const glass=model==='aurora', pearl=model==='selene'
   const black=metal(0x080c17,.21,.44)
-  const shell=pearl?new T.MeshPhysicalMaterial({color:0xf7e7db,clearcoat:1,roughness:.24,metalness:.12,iridescence:.3}):
+  const shell=space?new T.MeshPhysicalMaterial({color:0x030514,metalness:.45,roughness:.13,clearcoat:1,clearcoatRoughness:.08}):pearl?new T.MeshPhysicalMaterial({color:0xf7e7db,clearcoat:1,roughness:.24,metalness:.12,iridescence:.3}):
     glass?new T.MeshPhysicalMaterial({color:0x135977,clearcoat:1,roughness:.15,metalness:.4,transparent:true,opacity:.59,depthWrite:false,side:T.DoubleSide}):black
-  const gold=metal(pearl?0xf9b483:glass?0xa5efff:0xffbd60,.22,.82)
-  const trim=led(glass?0x49e9ff:pearl?0xffb877:0xe39135,glass?1.35:.35)
+  const gold=metal(space?0x64749a:pearl?0xf9b483:glass?0xa5efff:0xffbd60,.22,.82)
+  const trim=led(space?0x539bff:glass?0x49e9ff:pearl?0xffb877:0xe39135,space?1.55:glass?1.35:.35)
+  if(hues.id){
+    gold.color.set(hues.right).lerp(new T.Color(0xfff9ef),.28)
+    trim.color.set(hues.left)
+    trim.emissive.copy(trim.color)
+    shell.color.lerp(trim.color,space?.017:glass?.34:.07)
+  }
   const night=metal(glass?0x041a2f:0x110d19,.29,.33)
-  const velvet=metal(glass?0x056077:pearl?0x9b4b52:0x6d1017,.8,0)
+  const velvet=metal(space?0x1b1231:glass?0x056077:pearl?0x9b4b52:0x6d1017,.8,0)
   function put(g,m,x=0,y=0,z=0){
     const o=new T.Mesh(g,m)
     o.position.set(x,y,z)
@@ -64,7 +71,33 @@ export function buildCase(scene,model){
     for(const x of [622,659])arc([[dir*x,30,-176],[dir*x,30,-12],[dir*x,24,33],[dir*x,-48,41]],1.1,trim)
   }
   for(let j=0;j<3;j++)box(1290,1.2,2,0,-46-j*4,31,gold,.5)
-  if(model==='lyra'){
+  if(space){
+    // Continuous bent rim, a recessed body and a lacquered lid with a polished bevel.
+    const outline=new T.Shape()
+    outline.moveTo(-658,172)
+    outline.lineTo(-658,1050)
+    outline.bezierCurveTo(-658,1500,-258,1480,-99,1150)
+    outline.bezierCurveTo(154,629,658,882,658,409)
+    outline.lineTo(658,172)
+    outline.closePath()
+    const rim=outline.getPoints(56).slice(0,-1).map(p=>[p.x,0,-p.y])
+    const slab=(y,depth,m)=>{
+      const g=new T.ExtrudeGeometry(outline,{depth,curveSegments:56,bevelSegments:4,bevelThickness:4,bevelSize:4})
+      put(g,m,0,y).rotation.x=-Math.PI/2
+    }
+    slab(-91,68,shell)
+    slab(-14,14,shell)
+    for(const [y,r,m] of [[5,1.6,gold],[-15,1,trim],[-82,2,gold]])
+      arc(rim.map(([x,,z])=>[x,y,z]),r,m)
+    arc(rim.map(([x,,z])=>[x*.986,4.3,z+7]),.85,trim)
+    for(const dir of [-1,1]){
+      const x=dir*606
+      put(new T.CylinderGeometry(29,18,552,24),shell,x,-362,-104)
+      put(new T.CylinderGeometry(30,30,8,24),gold,x,-105,-104)
+      arc([[dir*2,-57,32],[dir*142,-56,32],[dir*461,-44,32],[dir*629,-50,32]],1.05,trim)
+    }
+    return {white:0x526682,black:0x040614,shell}
+  }else if(model==='lyra'){
     // Open grand. Soundboard, curved treble rim, wound bass strings, hitch pins and cast braces.
     box(1295,30,1020,0,-37,-686,metal(0x171017,.56,.3),9)
     const rim=[[-663,8,-153],[-663,8,-900],[-623,8,-1250],[-460,8,-1390],[-216,8,-1330],[112,8,-880],[529,8,-612],[660,8,-435],[663,8,-153]]

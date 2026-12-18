@@ -165,7 +165,8 @@ class Studio : Form {
             var deferral=e.GetDeferral();
             BeginInvoke((Action)(() => {
                 try {
-                    using (var dialog=new SaveFileDialog { Filter="MP4 视频|*.mp4", DefaultExt="mp4", FileName=Path.GetFileName(e.ResultFilePath) }) {
+                    bool image=String.Equals(Path.GetExtension(e.ResultFilePath), ".jpg", StringComparison.OrdinalIgnoreCase);
+                    using (var dialog=new SaveFileDialog { Filter=image?"JPEG 封面|*.jpg":"MP4 视频|*.mp4", DefaultExt=image?"jpg":"mp4", FileName=Path.GetFileName(e.ResultFilePath) }) {
                         if(dialog.ShowDialog(this)!=DialogResult.OK) e.Cancel=true;
                         else e.ResultFilePath=dialog.FileName;
                     }

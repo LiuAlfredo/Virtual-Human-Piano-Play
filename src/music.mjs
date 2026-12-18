@@ -6,10 +6,11 @@ export const library = [
   {id:'canon', zh:'D大调卡农', en:'Canon in D', author:'帕赫贝尔', part:'主题 · 十六分音符变奏'},
   {id:'elise', zh:'致爱丽丝', en:'For Elise', author:'贝多芬', part:'回旋主题 · 再现'},
   {id:'joy', zh:'欢乐颂', en:'Ode to Joy', author:'贝多芬', part:'合唱主题 · 终止式'},
+  {id:'cascade', zh:'星瀑', en:'Stellar Cascade', author:'棱镜', part:'高速琶音 · 和弦高潮'},
   {id:'bach', zh:'自心深处', en:'From the Depths of My Heart', author:'巴赫', part:'BWV 269 · 末段合唱'}
 ]
 
-export function score(id) {
+export function score(id,start=null) {
   const notes = []
   function add(side, pitch, time, duration, velocity, printed) {
     // Small shared tempo changes preserve chord alignment and give cadences room.
@@ -84,6 +85,29 @@ export function score(id) {
       if(i===15) for(const p of [lo,mid,hi]) add('left',p,t,1060,.54)
       else [lo,hi,mid,hi].forEach((p,j)=>add('left',p,t+j*beat/2,242,[.61,.4,.51,.43][j]+i*.006))
     })
+  } else if(id==='cascade'){
+    // A minor, 120 bpm. The opening run lands on a five-note accent at beat four.
+    const chords=[[45,60,64,69],[41,60,65,69],[48,60,64,67],[43,59,62,67],
+      [45,64,69,72],[41,65,69,72],[48,64,67,72],[43,62,67,71],[40,64,68,71]]
+    chords.forEach(([bass,a,b,c],bar)=>{
+      const at=290+bar*2000
+      const gain=bar*.019
+      const up=[a,b,c,b]
+      for(let beat=0;beat<4;beat++){
+        const t=at+beat*500
+        const accent=beat===3||bar>=5&&beat===0
+        if(accent){
+          for(const p of [bass,bass+7])add('left',p,t,370,.61+gain)
+          for(const p of [a,b,c])add('right',p,t,363,(p===c?.82:.56)+gain)
+        }else{
+          add('left',bass,t,212,.57+gain)
+          add('left',bass+7,t+250,207,.4+gain)
+          for(let j=0;j<4;j++)add('right',up[(j+2*(beat%2))%4],t+j*125,98,[.69,.47,.61,.49][j]+gain)
+        }
+      }
+    })
+    for(const p of [45,52,57])add('left',p,18290,1150,.71)
+    for(const p of [64,69,72])add('right',p,18290,1150,p===72?.98:.76)
   } else if(id==='bach'){
     const m=new midi.Midi(readFileSync('library/bach.mid'))
     const start=m.duration-19.17
@@ -96,7 +120,44 @@ export function score(id) {
         n.pitch===69 && n.start>12 && n.start<13 ? 3 : n.pitch===47 && n.start>5 && n.start<6 ? 2 : undefined)
     }
   } else throw Error('曲目不存在')
-  return notes.sort((a,b)=>a.onMs-b.onMs||a.pitch-b.pitch).map((n,i)=>({...n,id:String(i)}))
+  notes.sort((a,b)=>a.onMs-b.onMs||a.pitch-b.pitch)
+  // Each built-in is a single short arrangement. Rotate at a whole chord and
+  // leave a breath between its cadence and the pickup that follows it.
+  if(start!==null){
+    if(!Number.isFinite(start)||start<0||start>notes.at(-1).onMs/1000)throw Error('起点超出内置曲目范围')
+    const next=notes.find(n=>n.onMs>=Math.round(start*1000))
+    const cut=notes.findIndex(n=>n.onMs>=next.onMs-25)
+    if(cut>0){
+      const period=19300,first=notes[0].onMs,origin=notes[cut].onMs
+      for(const n of notes){
+        const wrap=n.onMs<origin
+        const shift=first-origin+(wrap?period:0)
+        n.onMs+=shift
+        n.offMs=Math.min(n.offMs,wrap?origin-12:first+period-100)+shift
+      }
+      notes.push(...notes.splice(0,cut))
+    }
+  }
+  return notes.map((n,i)=>({...n,id:String(i)}))
+}
+
+// Apply phrasing once, before the score is shared by IK, animation and sound.
+export function performance(notes){
+  const first=notes[0].onMs
+  const bass=new Set(notes.filter(n=>n.side==='left').map(n=>n.onMs))
+  const clock=ms=>{
+    const t=ms-first
+    return 100+Math.round(t+11*Math.sin(t/750)+19*(1+Math.tanh((t-16800)/650)))
+  }
+  return notes.map(n=>{
+    const t=(n.onMs-first)/1000
+    const melody=n.side==='right'
+    const swell=.9+.065*Math.sin(t*1.45)+.15*Math.exp(-(((t-16)/3.3)**2))
+    const velocity=Math.min(1,n.velocity*swell*(melody?1.055:.96))
+    // Slightly lead with the bass, keeping all notes of a hand together.
+    const onMs=clock(n.onMs)+(melody&&bass.has(n.onMs)?6:0)
+    return {...n,onMs,offMs:Math.min(19480,clock(n.offMs)),velocity}
+  }).sort((a,b)=>a.onMs-b.onMs||a.pitch-b.pitch)
 }
 
 

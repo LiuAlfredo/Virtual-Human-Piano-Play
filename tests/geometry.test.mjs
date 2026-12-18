@@ -2,17 +2,18 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {build} from 'esbuild'
 import {mkdirSync,readFileSync} from 'node:fs'
-import {library,score} from '../src/music.mjs'
+import {library,score,performance} from '../src/music.mjs'
 
 mkdirSync('.work',{recursive:true})
-await build({stdin:{contents:"export {cameraFor} from './src/camera';export {player} from './src/player';export {Skin,penetration} from './vendor/etude/audit'",resolveDir:process.cwd()},
+await build({stdin:{contents:"export {cameraFor} from './src/camera';export {player} from './src/player';export {FINGER_LIMITS,THUMB_LIMITS} from './vendor/etude/limits';export {anglesOf,penetration} from './vendor/etude/audit'",resolveDir:process.cwd()},
   bundle:true,platform:'node',format:'esm',outfile:'.work/geometry.mjs'})
-const {player,Skin,penetration,cameraFor}=await import('../.work/geometry.mjs')
+const {player,anglesOf,FINGER_LIMITS,THUMB_LIMITS,penetration,cameraFor}=await import('../.work/geometry.mjs')
 
 for(const song of library)test(song.zh,async()=>{
-  const notes=score(song.id)
+  const notes=performance(score(song.id))
+  assert.equal(notes[0].onMs,100)
   assert.ok(notes.at(-1).onMs>17000)
-  const p=await player(notes,readFileSync('assets/hand.glb').buffer,readFileSync('vendor/etude/kernel.wasm'))
+  const p=await player(notes,readFileSync('assets/hand.glb').buffer,readFileSync('vendor/etude/kernel.wasm'),true)
   const hits=p.audit()
   assert.equal(hits.length,notes.length)
   for(const n of notes){
@@ -27,29 +28,82 @@ for(const song of library)test(song.zh,async()=>{
         assert.ok(r.ms<n.onMs||r.ms>=n.offMs,JSON.stringify([n,r]))
     }
   }
-  const skins=p.parts.map(({rig})=>new Skin(rig))
-  const camera=cameraFor(notes)
+  let worstAngle=0
+  const camera=cameraFor(notes,p.contacts)
+  const portrait=cameraFor(notes,p.contacts,9/16,true)
+  const start=portrait(0).matrixWorld.clone()
+  const startProjection=portrait(0).projectionMatrix.clone()
+  assert.ok(portrait(1.5).userData.lift>.9)
+  assert.ok(portrait(20).matrixWorld.equals(start))
+  assert.ok(portrait(20).projectionMatrix.equals(startProjection))
+  p.move(0)
+  const opening=p.parts.map(p=>p.skin.world.slice())
+  p.move(20000-1000/60)
+  p.parts.forEach(({skin},i)=>{
+    for(let j=0;j<skin.world.length;j++)assert.ok(Math.abs(skin.world[j]-opening[i][j])<1,'首尾手势跳动')
+  })
   let extent=0,deepest=0,worst
+  let portraitLeft=0,portraitRight=0,portraitHeight=0
   for(let i=0;i<1200;i++){
     const t=i/60*1000
     const down=p.move(t)
     const cam=camera(t/1000)
-    for(const [j,{side,track,rig}] of p.parts.entries()){
+    const vertical=portrait(t/1000)
+    assert.equal(cam.aspect,16/9)
+    assert.equal(vertical.aspect,9/16)
+    assert.ok(Number.isFinite(cam.focus)&&cam.focus>0)
+    let leftEdge=-Infinity,rightEdge=Infinity
+    for(const {side,track,rig,skin} of p.parts){
+      assert.equal(rig.mesh.geometry.attributes.playingPosition.array,skin.world)
+      assert.equal(rig.mesh.geometry,rig.depthMesh.geometry)
+      // Disjoint x ranges prove separation for these non-crossing arrangements.
+      for(let v=0;v<skin.world.length;v+=3){
+        if(side==='left')leftEdge=Math.max(leftEdge,skin.world[v])
+        else rightEdge=Math.min(rightEdge,skin.world[v])
+      }
+      if(cam.userData.lift===0&&side===cam.userData.lead){
+        for(const c of track.contacts){
+          if(Math.abs(t-c.on)>1000/120)continue
+          const point=rig.root.position.clone().copy(c.at).project(cam)
+          assert.ok(Math.max(Math.abs(point.x),Math.abs(point.y))<.95,'微距触键超出画面 '+t)
+          point.copy(c.at).project(vertical)
+          assert.ok(Math.max(Math.abs(point.x),Math.abs(point.y))<.95,'竖屏微距触键超出画面 '+t)
+        }
+      }
       for(const [name,bone] of rig.bones){
         if(name.startsWith('forearm'))continue
         const point=bone.getWorldPosition(bone.position.clone()).project(cam)
-        extent=Math.max(extent,Math.abs(point.x),Math.abs(point.y))
+        if(cam.userData.lift===1)extent=Math.max(extent,Math.abs(point.x),Math.abs(point.y))
+        if(vertical.userData.lift===1){
+          bone.getWorldPosition(point).project(vertical)
+          portraitLeft=Math.min(portraitLeft,point.x)
+          portraitRight=Math.max(portraitRight,point.x)
+          portraitHeight=Math.max(portraitHeight,Math.abs(point.y))
+        }
       }
-      skins[j].update()
+      for(let f=1;f<=5;f++){
+        const {flex,spread,hinge}=anglesOf(rig,f)
+        const l=FINGER_LIMITS[f],thumb=THUMB_LIMITS
+        const limits=f===1?[thumb.across,thumb.palmar,thumb.mcp,thumb.ip]:[l.mcp,l.spread,l.pip,l.dip]
+        ;[flex,spread,...hinge].forEach((angle,i)=>{
+          const [min,max]=limits[i].hard
+          worstAngle=Math.max(worstAngle,min-angle,angle-max)
+        })
+      }
       const own={}
       for(let f=1;f<=5;f++)own[f]=track.byFinger[f].find(c=>c.start<=t&&t<=c.up)?.pitch
-      const hit=penetration(skins[j],down,own).worst
-      if(hit?.depth>deepest){deepest=hit.depth;worst={side,t,...hit}}
+      for(const hit of Object.values(penetration(skin,down,own))){
+        if(hit?.depth>deepest){deepest=hit.depth;worst={side,t,...hit}}
+      }
     }
+    assert.ok(leftEdge<rightEdge,'双手范围重叠 '+t)
   }
-  console.log(song.id,'frame extent',extent,hits.length,'onset mm',Math.max(...hits.map(r=>r.errorMm)),'adjacent key mm',worst)
+  console.log(song.id,'frame extent',extent,hits.length,'onset mm',Math.max(...hits.map(r=>r.errorMm)),'key penetration mm',worst??0,'limit excess degrees',worstAngle)
+  console.log(song.id,'portrait extent',portraitLeft,portraitRight,portraitHeight)
+  assert.ok(portraitLeft>-.95&&portraitRight<.8&&portraitHeight<.8)
   assert.ok(extent<.95)
-  assert.ok(deepest<3)
+  assert.equal(deepest,0)
+  assert.ok(worstAngle<.001)
 })
 
 
