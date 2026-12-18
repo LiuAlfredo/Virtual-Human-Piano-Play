@@ -1,0 +1,20 @@
+{
+  "name": "prism-piano",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "desktop": "pwsh -NoProfile -File desktop/build.ps1",
+    "start": "node studio.mjs",
+    "render": "node render.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/win32-x64": "^4.1.0",
+    "@ffprobe-installer/win32-x64": "^5.1.0",
+    "@tonejs/midi": "^2.0.28",
+    "esbuild": "^0.28.2",
+    "iconv-lite": "^0.7.3",
+    "playwright-core": "^1.66.1",
+    "three": "^0.187.0"
+  }
+}

@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>棱镜 · 钢琴影室</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(ellipse at 12% 0,#10253b,transparent 52%),radial-gradient(ellipse at 85% 10%,#19162e,transparent 55%),#070c14;color:#edf5ff;min-height:100vh;font:15px/1.55 "Microsoft YaHei",sans-serif}
+main{width:min(1480px,93vw);margin:auto;padding:3vh 0}
+header,footer,.row,.tabs,form,.result,.meta{display:flex;align-items:center;gap:12px}
+header,footer,.row{justify-content:space-between}
+header{padding-bottom:19px;border-bottom:1px solid #ffffff21}
+header div{display:flex;align-items:center;gap:12px;font-size:18px;letter-spacing:3px;font-weight:600}
+header svg{width:38px;height:38px}
+header small{font:13px Consolas,monospace;letter-spacing:2px}
+small,footer,.meta,#count{color:#a0b4cb;font-size:13px}
+section{display:grid;grid-template-columns:minmax(375px,31%) minmax(0,1fr);gap:3.4vw;margin-top:4vh}
+aside,article{min-width:0}
+h1,h2,h3{font-size:20px;font-weight:500;letter-spacing:1px;margin:0}
+h1{margin-bottom:15px}
+h3{font-size:16px;margin:20px 0 10px}
+button,input{font:inherit;color:inherit;border:none;background:transparent;min-width:0}
+button{cursor:pointer;transition:background .16s,border-color .16s}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:2px solid #7ce5ff;outline-offset:2px}
+form{padding:5px;background:#060f1ccb;border:1px solid #6689a66e;border-radius:10px;gap:5px}
+form:focus-within{border-color:#78e4f5}
+input{flex:1;padding:8px 6px;color-scheme:dark}
+input:focus{outline:none}
+input::placeholder{color:#95a6bb}
+form svg{margin-left:9px;width:18px;color:#92bed6}
+.primary{background:#96e6ff;color:#00283b;border-radius:7px;padding:10px 21px;font-weight:600;white-space:nowrap}
+.primary:hover{background:#caf3ff}
+.tabs{gap:7px;margin:14px 0 15px;flex-wrap:wrap}
+.tabs button,#reset{padding:4px 10px;font-size:13px;border-radius:13px;background:#ffffff09;color:#b5c7dc}
+.tabs button[aria-pressed=true],.tabs button:hover,#reset:hover{background:#60d9ff22;color:#93e8ff}
+#summary{margin:4px 0 9px;min-height:29px}
+#list{max-height:clamp(305px,53vh,640px);overflow-y:auto;scrollbar-color:#365167 transparent;scrollbar-width:thin}
+.result{padding:12px 10px 10px 15px;border:1px solid transparent;border-bottom-color:#ffffff16;border-radius:7px;gap:3px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto}
+.result:hover{background:#ffffff08}
+.result.selected{border-color:#54d5ff61;background:linear-gradient(95deg,#1b526f77,#16374a42);box-shadow:inset 3px 0 #5fdefc}
+.pick{font-size:16px;text-align:left;padding:0;line-height:1.5;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{grid-column:1;gap:9px;font-size:12px}
+.meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a{color:#94e3ff;text-decoration:none;white-space:nowrap}
+a:hover{text-decoration:underline}
+.go{grid-column:2;grid-row:1/3;min-width:63px;border:1px solid #77cde365;border-radius:7px;color:#99e9ff;padding:7px 11px;background:#73ceff0a;font-size:14px}
+.go:hover:not(:disabled){background:#95e5ff;color:#00283b}
+#hint{font-size:13px;color:#a6bbd3;line-height:1.85;margin:16px 0}
+#hint button{padding:0 5px;color:#93e8ff}
+figure{margin:0;background:#020612;aspect-ratio:16/9;border:1px solid #344054;overflow:hidden;border-radius:12px;box-shadow:0 18px 60px #0005;position:relative}
+video,#poster{position:absolute;inset:0;width:100%;height:100%}
+#sample{position:absolute;top:0;left:0;width:49%;height:35%;padding:4% 5%;background:radial-gradient(ellipse at top left,#020717 50%,transparent 76%);color:#b9e7ff;font-size:14px}
+#details{margin-top:19px;flex-wrap:wrap}
+#details>div:first-child{min-width:0;flex:1 1 175px}
+#title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#save{margin-right:16px;font-size:14px}
+progress{width:100%;height:6px;accent-color:#77e5ff;display:block;margin:16px 0 8px}
+#note{color:#a0c3d3;margin:10px 0;font-size:14px;overflow-wrap:anywhere}
+#note.error{color:#ffbe95}
+#models{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+#models button{border:1px solid #ffffff1c;border-radius:9px;padding:0;overflow:hidden;position:relative;text-align:left}
+#models button:hover{border-color:#fff7}
+#models button[aria-pressed=true]{border-color:#87eeff;box-shadow:0 0 14px #32d2ff25}
+#models img{display:block;width:100%;aspect-ratio:2.1;object-fit:cover;object-position:50% 100%}
+#models span{position:absolute;bottom:0;left:0;width:100%;padding:28px 11px 6px;background:linear-gradient(transparent,#020712ed);letter-spacing:2px}
+#models button[aria-pressed=true] span{color:#98ecff}
+footer{padding-top:16px;margin-top:4vh;border-top:1px solid #ffffff18;flex-wrap:wrap}
+@media(max-width:900px){section{grid-template-columns:1fr;gap:20px}#list{max-height:260px}header small{display:none}#models{gap:6px}#models img{aspect-ratio:1.3}#models span{padding:16px 7px 4px;font-size:13px}#details{gap:9px}#save{margin-right:9px}.primary{padding:9px 13px}#sample{font-size:11px}}
+</style>
+<main>
+<header><div><svg viewBox="0 0 40 40" fill="none" stroke-width="3"><path stroke="#65dfff" d="M4 30 17 5l6 12-7 13Z"/><path stroke="#ffb568" d="M20 34l9-17 8 17Z"/></svg>棱镜 · 钢琴影室</div><small>PRISM &nbsp; / &nbsp; PIANO STUDIO</small></header>
+<section>
+<aside>
+<h1>搜索曲谱</h1>
+<form role="search">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 6 6"/></svg>
+<input type="search" id="query" aria-label="歌名或歌手" placeholder="输入歌名、歌手或作品名" maxlength="80" autocomplete="off">
+<button class="primary" id="search" disabled>搜索</button>
+</form>
+<div class="tabs" role="group" aria-label="曲谱来源"></div>
+<div class="row" id="summary"><span id="count" role="status"></span><button id="reset" hidden>清空</button></div>
+<div id="list"></div>
+<p id="hint"></p>
+</aside>
+<article>
+<figure><img id="poster" alt="钢琴造型预览"><div id="sample" hidden>琴型示意 · 生成后可播放</div><video controls playsinline hidden></video></figure>
+<div class="row" id="details"><div><h2 id="title"></h2><small id="part"></small></div>
+<div><button id="folder" hidden style="color:#94e3ff;font-size:14px;margin-right:10px">打开成片文件夹</button><a id="save" hidden download>另存视频</a><button id="render" class="primary" disabled>生成 20 秒视频</button></div></div>
+<progress aria-label="渲染进度" max="1200" value="0" hidden></progress><div role="status" id="note"></div>
+<h3>钢琴造型</h3><div id="models"></div>
+</article>
+</section>
+<footer><span>本机渲染　·　1920 × 1080　 /　60 fps　 /　MP4</span><span>仅使用有权使用的曲谱　·　成片保存在 exports 文件夹</span></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s)
+const desktop=window.chrome?.webview
+if(desktop){
+  $('#folder').hidden=false
+  $('#folder').onclick=()=>desktop.postMessage('open-exports')
+}
+function element(tag,text,cls){
+  const el=document.createElement(tag)
+  if(text)el.textContent=text
+  if(cls)el.className=cls
+  return el
+}
+let selected,style='orbit',movie='',songs,job,models,files,sources,submitting=false
+let query='',filter='all',matches={},failed=[],request,offline=false,expired=''
+function show(){
+  const model=models.find(m=>m.id===style)
+  const key=selected.id+'-'+style
+  const file=files.find(f=>f.startsWith(key+'-'))||''
+  const busy=job?.state==='working'
+  for(const row of $('#list').children){
+    const pick=row.querySelector('.pick'),btn=row.querySelector('.go')
+    pick.setAttribute('aria-pressed',pick.value===selected.id)
+    row.classList.toggle('selected',pick.value===selected.id)
+    btn.disabled=busy||submitting||offline
+    btn.textContent=busy&&pick.value===job.id?Math.round(job.frame/12)+'%':'生成'
+  }
+  for(const btn of $('#models').children)btn.setAttribute('aria-pressed',btn.value===style)
+  $('#title').textContent=selected.title||selected.zh
+  $('#title').title=$('#title').textContent
+  $('#part').textContent=[selected.author,selected.part,model.name].join('　/　')
+  const poster=(selected.source?'canon-'+style:key)+'.jpg'
+  if($('#poster').getAttribute('src')!==poster)$('#poster').src=poster
+  $('#poster').hidden=!!file
+  $('#sample').hidden=!!file||!selected.source
+  if(movie!==file){
+    movie=file
+    const v=$('video')
+    v.hidden=$('#save').hidden=!movie
+    if(movie){
+      if(selected.source)v.removeAttribute('poster')
+      else v.poster=poster
+      v.src=movie
+      $('#save').href=movie
+      $('#save').download=selected.zh.replace(/[\\/:*?"<>|]/g,' ')+' · '+model.name+'.mp4'
+    }else{v.removeAttribute('src');v.load()}
+  }
+  $('#render').disabled=busy||submitting||offline
+  $('progress').hidden=!busy
+  $('progress').value=job?.frame||0
+  const same=job?.id===selected.id&&job?.style===style
+  const note=$('#note')
+  note.classList.toggle('error',offline||selected.id===expired||same&&job.state==='error')
+  note.textContent=offline?'本地服务已断开，请重新启动钢琴影室。':
+    selected.id===expired?'搜索结果已过期，请重新搜索。':
+    busy?'《'+job.song.zh+'》'+job.stage+'　'+(job.frame?Math.round(job.frame/12)+'%':'')+(desktop?'　请保持影室开启':'　请保持启动窗口开启'):
+    same&&job.state==='error'?(job.error||'这份曲谱未能完成渲染')+'，请重试或选择其他版本。':
+    movie?'已生成 · 20 秒　可直接播放或另存视频。':
+    selected.source?'将自动取谱、选段并编排双手指法。':'当前为画面预览，生成后可播放。'
+  if(job?.state==='done'&&!same){
+    const open=element('button','查看刚生成的《'+job.song.zh+'》','go')
+    open.onclick=()=>{selected=job.song;style=job.style;show()}
+    note.append(' ',open)
+  }
+}
+function list(){
+  const rows=$('#list'),hint=$('#hint')
+  const keys=filter==='all'?['local',...Object.keys(sources)]:[filter]
+  const pending=query?keys.filter(k=>!(k in matches)):[]
+  const items=query?keys.flatMap(k=>matches[k]||[]):songs
+  rows.replaceChildren()
+  hint.replaceChildren()
+  for(const btn of $('.tabs').children)btn.setAttribute('aria-pressed',btn.value===filter)
+  $('#reset').hidden=!query
+  $('#count').textContent=!query?'内置曲库　·　'+songs.length+' 首':items.length+' 个结果'+(pending.length?'　·　搜索中…':'')
+  for(const s of items){
+    const row=element('div','','result')
+    const pick=element('button',s.title||s.zh,'pick')
+    pick.title=pick.textContent
+    pick.value=s.id
+    pick.onclick=()=>{selected=s;show()}
+    const meta=element('div','','meta')
+    if(s.source){
+      const link=element('a',s.author+' ↗')
+      link.href=s.url
+      link.target='_blank'
+      link.rel='noopener noreferrer'
+      meta.append(link,element('span',s.part))
+    }else meta.append(element('span',s.en+' · '+s.author))
+    const btn=element('button','生成','go')
+    btn.setAttribute('aria-label','生成 '+pick.textContent)
+    btn.onclick=()=>generate(s)
+    row.append(pick,meta,btn)
+    rows.append(row)
+  }
+  if(!query){
+    hint.append('试试搜索　')
+    for(const title of ['晴天','天空之城','千与千寻']){
+      const b=element('button',title)
+      b.onclick=()=>{$('#query').value=title;runSearch()}
+      hint.append(b)
+    }
+  }else{
+    const errors=failed.filter(k=>keys.includes(k))
+    if(errors.length)hint.append(errors.map(k=>sources[k]).join('、')+' 暂时不可用。')
+    if(!items.length&&!pending.length)hint.append('未找到可用曲谱，试试歌手名、简称或英文名。')
+    if(items.length)hint.append('点「生成」直接出片。试听谱可能只含前奏。')
+  }
+  show()
+}
+function runSearch(){
+  request?.abort()
+  request=new AbortController()
+  const signal=request.signal
+  query=$('#query').value.trim()
+  $('#list').scrollTop=0
+  failed=[]
+  matches={}
+  if(!query){filter='all';list();return}
+  const lower=query.toLowerCase()
+  matches.local=songs.filter(s=>[s.zh,s.en,s.author].some(v=>v.toLowerCase().includes(lower)))
+  list()
+  for(const source of filter==='all'?Object.keys(sources):[filter]){
+    fetch('/search?'+new URLSearchParams({q:query,source}),{signal,headers:{'X-Prism':'search'}})
+    .then(r=>{if(!r.ok)throw Error();return r.json()})
+    .then(rows=>{
+      if(signal.aborted)return
+      matches[source]=rows
+      if(rows.some(row=>row.id===expired))expired=''
+    })
+    .catch(()=>{if(!signal.aborted){failed.push(source);matches[source]=[]}})
+    .finally(()=>{if(!signal.aborted)list()})
+  }
+}
+$('form').onsubmit=e=>{e.preventDefault();if(songs)runSearch()}
+$('#reset').onclick=()=>{$('#query').value='';runSearch();$('#query').focus()}
+$('#query').oninput=()=>{if(query&&!$('#query').value)runSearch()}
+async function refresh(){
+  const res=await fetch('/status')
+  if(!res.ok)throw Error()
+  ;({songs,job,models,files,sources}=await res.json())
+  offline=false
+  if(!selected){
+    selected=job?.song||songs[0]
+    style=job?.style||style
+    $('#search').disabled=false
+    for(const [key,name] of Object.entries({all:'全部',...sources})){
+      const btn=element('button',name)
+      btn.value=key
+      btn.onclick=()=>{filter=key;if($('#query').value.trim())runSearch();else{list();$('#query').focus()}}
+      $('.tabs').append(btn)
+    }
+    for(const m of models){
+      const btn=element('button'),img=element('img')
+      btn.value=m.id
+      btn.title=m.detail
+      img.alt=''
+      img.src='canon-'+m.id+'.jpg'
+      btn.append(img,element('span',m.name))
+      btn.onclick=()=>{style=m.id;show()}
+      $('#models').append(btn)
+    }
+    list()
+  }else show()
+}
+function disconnected(){
+  offline=true
+  if(selected)show()
+  else $('#note').textContent=desktop?'服务连接失败，请重新打开影室。':'请从启动钢琴影室.cmd 打开本页。'
+}
+async function generate(song){
+  if(submitting||offline||job?.state==='working')return
+  selected=song
+  submitting=true
+  show()
+  try{
+    const res=await fetch('/render/'+song.id+'/'+style,{method:'POST'})
+    if(res.status===404){expired=song.id;return}
+    if(!res.ok&&res.status!==409)throw Error()
+    await refresh()
+  }catch{disconnected()}
+  finally{submitting=false;show()}
+}
+$('#render').onclick=()=>generate(selected)
+refresh().catch(disconnected)
+setInterval(()=>refresh().catch(disconnected),1500)
+</script>
+</html>
