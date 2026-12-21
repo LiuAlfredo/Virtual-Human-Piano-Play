@@ -59,7 +59,7 @@ export function lens(renderer,scene,camera,width,height,space,hands,background){
       }`
   })
   composer.addPass(bokeh)
-  composer.addPass(new UnrealBloomPass(new T.Vector2(width,height),space?.21:.15,.32,.94))
+  composer.addPass(new UnrealBloomPass(new T.Vector2(width,height),space?.18:.14,.32,.99))
   composer.addPass(new OutputPass())
   return ()=>{
     bokeh.uniforms.depthMap.value=composer.readBuffer.depthTexture

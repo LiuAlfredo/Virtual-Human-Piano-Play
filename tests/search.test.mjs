@@ -42,23 +42,21 @@ test('外文别名、模糊误匹配、超短文件及下载域名限制',async 
   assert.deepEqual(rows.map(r=>r.id),['ham21'])
   await assert.rejects(download(rows[0]),/暂无公开 MIDI/)
 })
-test('曲谱选段、单声部补低音、双手不重叠及时间范围',()=>{
+test('曲谱选段、单声部补低音、重击释放及时间范围',()=>{
   const mono=new midi.Midi()
   const track=mono.addTrack()
   for(let i=0;i<90;i++)track.addNote({midi:60+i%8,time:i*.4,duration:.48,velocity:.7})
   for(const bytes of [fixture,mono.toArray()]){
     const notes=arrange(bytes)
     assert.ok(notes.at(-1).onMs>16000)
-    for(const side of ['left','right']){
-      const voice=notes.filter(n=>n.side===side)
-      assert.ok(voice.length)
-      let end=0
-      for(const n of voice){
-        assert.ok(n.onMs>end&&n.onMs<n.offMs&&n.offMs<20000)
-        assert.ok(side==='left'?n.pitch<=55:n.pitch>=60)
-        end=n.offMs
-      }
+    for(const side of ['left','right'])assert.ok(notes.some(n=>n.side===side))
+    const endByKey=new Map()
+    for(const n of notes){
+      assert.ok(n.onMs>=(endByKey.get(n.pitch)??0)&&n.onMs<n.offMs&&n.offMs<20000)
+      assert.ok(n.pitch>=21&&n.pitch<=108)
+      endByKey.set(n.pitch,n.offMs)
     }
+    if(bytes!==fixture)assert.ok(notes.some(n=>n.added&&n.side==='left'))
   }
   assert.throws(()=>arrange(new midi.Midi().toArray()),/有效旋律不足/)
 })

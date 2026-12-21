@@ -14,17 +14,24 @@ import {keyCenter,keyWidth,insideKey,keysAt,isBlack,BLACK_FRONT,KEYS} from '../v
 
 // Average quaternions on a common hemisphere. Fit pressed fingers back onto their
 // exact key positions after filtering, so the moving joints never lead the audio.
-function prepare(rig,track,voice,loop){
-  const size=poseSize(rig), baked=new Float32Array(size*1201)
+function prepare(rig,track,voice,loop,expressive,seconds,progress){
+  const end=seconds*1000,frames=seconds*60
+  const block=seconds>60?600:frames+1
+  const size=poseSize(rig), baked=new Float32Array(size*Math.min(frames+1,block+6))
   const warm={last:null}
+  const checkpoints=[null]
+  let bakedFrom=-1
   // The wrist anticipates accented strokes, yields at impact and rebounds.
   // Leave every engaged fingertip on its planned path for the IK pass.
   function gesture(t){
     const frame=sampleHand(track,t)
     let rise=0,weight=0
-    for(const n of voice){
+    let low=0,high=voice.length
+    while(low<high){const mid=(low+high)>>>1;if(voice[mid].onMs<t-420)low=mid+1;else high=mid}
+    for(let j=low;j<voice.length;j++){
+      const n=voice[j]
       const dt=t-n.onMs
-      if(Math.abs(dt)>420)continue
+      if(dt< -420)break
       const power=n.velocity*n.velocity
       rise=Math.max(rise,power*(6*Math.exp(-(((dt+120)/84)**2))+3*Math.exp(-(((dt-152)/92)**2))))
       weight=Math.max(weight,power*2*Math.exp(-(((dt-15)/75)**2)))
@@ -32,36 +39,62 @@ function prepare(rig,track,voice,loop){
     const dy=rise-weight
     frame.wrist.y+=dy
     for(let f=1;f<=5;f++)frame.tips[f].y+=Math.max(0,dy)*(1-frame.engagement[f])
+    if(expressive){
+      const soon=track.contacts.find(c=>c.on>t+25)
+      const gap=(soon?.on??Infinity)-t
+      const e=frame.engagement
+      const free=1-Math.max(e[1],e[2],e[3],e[4],e[5])
+      if(gap<210&&free>.02){
+        const approach=Math.sin(Math.PI*(210-gap)/185)*free*free
+        frame.wrist.x+=MathUtils.clamp(soon.at.x-frame.wrist.x,-54,54)*approach*.11
+        frame.wrist.y+=approach*3.5
+        for(let f=1;f<=5;f++)frame.tips[f].y+=approach*(f===1?1.2:2.8)*(1-frame.engagement[f])
+      }
+    }
     return frame
   }
-  for(let i=0;i<=1200;i++){
-    const t=i/60*1000
-    poseHand(rig,track,t,gesture(t),undefined,false,warm)
-    readPose(rig,baked,size*i)
+  function bake(index){
+    const begin=Math.floor(Math.max(0,index-3)/block)*block
+    if(begin===bakedFrom)return
+    // A checkpoint carries the exact wrist solver state across each block and after a seek.
+    const resume=Math.min(begin,(checkpoints.length-1)*block)
+    warm.last=checkpoints[resume/block]
+    for(let i=resume;i<=Math.min(frames,begin+block+5);i++){
+      if(i%block===0&&i/block===checkpoints.length){
+        checkpoints.push(warm.last)
+        progress?.(i)
+      }
+      const t=i/60*1000
+      poseHand(rig,track,t,gesture(t),undefined,false,warm)
+      if(i>=begin)readPose(rig,baked,size*(i-begin))
+    }
+    bakedFrom=begin
   }
   const filtered=new Float32Array(size)
   const target=new Vector3(),tipPoint=new Vector3()
   const source=new Float32Array(size),result=new Float32Array(size)
   const opening=loop?new Float32Array(size):null
-  const release=Math.max(19500,...track.contacts.map(c=>c.off+c.rise))
+  const release=track.contacts.reduce((max,c)=>Math.max(max,c.off+c.rise),end-500)
   function sample(t){
     const i=Math.round(t*.06)
+    bake(i)
+    const center=(i-bakedFrom)*size
     const frame=gesture(t)
     // Exact between-frame note onsets have their own IK solution.
     if(Math.abs(t*.06-i)>.0001){
       poseHand(rig,track,t,frame)
       readPose(rig,source,0)
-    }else source.set(baked.subarray(i*size,(i+1)*size))
+    }else source.set(baked.subarray(center,center+size))
     filtered.fill(0)
     const weights=[1,6,15,20,15,6,1]
     for(let j=-3;j<=3;j++){
-      const at=Math.max(0,Math.min(i+j,1200))*size
+      const at=(Math.max(0,Math.min(i+j,frames))-bakedFrom)*size
       const weight=weights[j+3]/64
       for(let n=0;n<3;n++)filtered[n]+=weight*baked[at+n]
       filtered[7]=baked[at+7]
       for(let k=3;k<size;k=k===3?8:k+4){
         let dot=0
-        for(let q=k;q<k+4;q++)dot+=baked[at+q]*baked[i*size+q]
+        for(let q=k;q<k+4;q++)dot+=baked[at+q]*baked[center+q]
         for(let q=k;q<k+4;q++)filtered[q]+=weight*baked[at+q]*(dot<0?-1:1)
       }
     }
@@ -96,7 +129,7 @@ function prepare(rig,track,voice,loop){
     }
     if(loop&&t>release){
       // Return over the black keys in a low arc, only after releasing every key.
-      const u=MathUtils.smootherstep(t,release,20000)
+      const u=MathUtils.smootherstep(t,release,end)
       readPose(rig,result,0)
       writePose(rig,result,0,opening,0,u)
       rig.root.matrix.elements[13]+=18*Math.sin(Math.PI*u)
@@ -172,7 +205,7 @@ function fitSkin(skin,down){
   }
 }
 
-export async function player(notes,model,kernel,loop=false){
+export async function player(notes,model,kernel,loop=false,expressive=false,seconds=20,progress){
   await initKernel(kernel)
   const hands=await parseHands(model,{size:'custom',length:187,breadth:78})
   const profile=measureProfile(hands.right)
@@ -181,10 +214,10 @@ export async function player(notes,model,kernel,loop=false){
     const {fingers}=fingerHand(side,voice)
     const track=planHand(side,[],voice,fingers,{tempo:1,profile,params:DEFAULT_PARAMS})
     if(track.contacts.length!==voice.length) throw Error(side+' 指法分配不完整')
-    return {side,rig,track,sample:prepare(rig,track,voice,loop),skin:playingSurface(rig)}
+    return {side,rig,track,sample:prepare(rig,track,voice,loop,expressive,seconds,i=>progress?.(side,i)),skin:playingSurface(rig)}
   })
   function move(t){
-    if(loop&&t===20000)t=0
+    if(loop&&t===seconds*1000)t=0
     const down=new Map()
     for (const {rig,sample} of parts){
       const frame=sample(t)

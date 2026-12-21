@@ -1,6 +1,13 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param([string] $OutputPath)
+
+$ErrorActionPreference = 'Stop'
+$requestedOutput = if ($OutputPath) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath) }
+if ($requestedOutput -and (Test-Path -LiteralPath $requestedOutput)) { throw "Desktop output already exists: $requestedOutput" }
 Set-Location -LiteralPath (Split-Path $PSScriptRoot -Parent)
 $root = (Get-Location).Path
+$productVersion = (Get-Content -Raw package.json | ConvertFrom-Json).version
+if ($productVersion -notmatch '^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$') { throw 'Invalid package version' }
+$fileVersion = ($productVersion -split '-', 2)[0] + '.0'
 $work = Join-Path $root '.work/desktop'
 $stage = Join-Path $work ('package-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
@@ -32,6 +39,8 @@ foreach ($module in '@tonejs','@ffmpeg-installer','@ffprobe-installer','playwrig
 }
 & $node node_modules/esbuild/bin/esbuild src/film.js --bundle --minify --format=iife "--outfile=$stage/film.bundle.js"
 if ($LASTEXITCODE) { throw 'Failed to build renderer' }
+& $node node_modules/esbuild/bin/esbuild src/score-worker.mjs --bundle --platform=node --format=esm "--outfile=$stage/score-worker.bundle.mjs"
+if ($LASTEXITCODE) { throw 'Failed to build score preparation worker' }
 
 Add-Type -AssemblyName System.Drawing
 $icon = [IO.BinaryWriter]::new([IO.File]::Create("$work\piano.ico"))
@@ -81,10 +90,17 @@ $stream = [IO.File]::OpenWrite($zip)
 try { [IO.Compression.ZipFile]::CreateFromDirectory($stage,$stream,[IO.Compression.CompressionLevel]::Optimal,$false) }
 finally { $stream.Dispose() }
 $id = (Get-FileHash $zip).Hash.Substring(0,16)
-Set-Content "$work\Build.cs" ('static class Build { public const string Payload = "app-'+$id+'"; }')
+Set-Content "$work\Build.cs" @"
+static class Build {
+    public const string Payload = "app-$id";
+    public const string Version = "$fileVersion";
+    public const string ProductVersion = "$productVersion";
+}
+"@
 $csc="$env:windir/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 & $csc /nologo /optimize+ /target:winexe /platform:x64 /codepage:65001 "/win32icon:$work\piano.ico" "/resource:$zip,payload" "/out:$work\钢琴影室.exe" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/r:$lib\Microsoft.Web.WebView2.Core.dll" "/r:$lib\Microsoft.Web.WebView2.WinForms.dll" "$work\Build.cs" desktop\Studio.cs
 if ($LASTEXITCODE) { throw 'Desktop compilation failed' }
-$outExe = Join-Path (Split-Path $root -Parent) '钢琴影室.exe'
+$outExe = if ($requestedOutput) { $requestedOutput } else { Join-Path (Split-Path $root -Parent) '钢琴影室.exe' }
+New-Item -ItemType Directory -Path (Split-Path $outExe -Parent) -Force | Out-Null
 Copy-Item -LiteralPath "$work\钢琴影室.exe" -Destination $outExe -Force
 Get-Item -LiteralPath $outExe | Select-Object FullName,Length

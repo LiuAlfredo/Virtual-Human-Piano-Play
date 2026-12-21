@@ -7,7 +7,7 @@ const random=i=>Math.abs(Math.sin(i*78.233+91.4)*12345.678)%1
 
 // Each stream runs along the live forearm, wrist, metacarpal and finger bones.
 // Give it a volume: the cloud spreads out at the wrist, then fits inside the fingertips.
-function constellation(scene,rig,hue){
+function constellation(scene,rig,hue,seconds,strength){
   const count=3300
   const geom=new T.BufferGeometry()
   const positions=new T.BufferAttribute(new Float32Array(count*3),3)
@@ -56,8 +56,8 @@ function constellation(scene,rig,hue){
     phase:random(i+31),turns:3+Math.floor(random(i+33)*6),r:Math.sqrt(random(i+51)),angle:random(i+74)*Math.PI*2
   }))
   return (t,pulse)=>{
-    dust.material.uniforms.pulse.value=pulse
-    const cycle=t/20
+    dust.material.uniforms.pulse.value=pulse*strength
+    const cycle=t/seconds
     dust.material.uniforms.time.value=cycle*2*Math.PI
     for(const {bones,path,f} of paths){
       bones.forEach((b,j)=>b.getWorldPosition(path[j]))
@@ -84,7 +84,7 @@ function constellation(scene,rig,hue){
   }
 }
 
-export function starlight(scene,rig,space,background,hues){
+export function starlight(scene,rig,space,background,hues,{hand='crystal',seconds=20,intensity=1}={}){
   const left=rig.side==='left'
   const hue=new T.Color(left?(space?0x11e4ff:0x25d6ff):space?0x9750ff:0xff9936)
   const deep=new T.Color(left?0x2039cb:space?0x2413c2:0xb72262)
@@ -99,6 +99,21 @@ export function starlight(scene,rig,space,background,hues){
       'vec4 mvPosition=viewMatrix*vec4(playingPosition,1.); gl_Position=projectionMatrix*mvPosition;')
   }
   rig.mesh.renderOrder=11
+  if(hand!=='crystal'&&hand!=='stars'){
+    const looks={soft:[0xa9cdf7,.48,.12,0x395b8b],skin:[0xcf8d73,.57,.02,0x280f0a],
+      metal:[0x8099c2,.24,.91,0x131b30],silhouette:[0x10121d,.74,.05,0x090c15]}
+    const [color,roughness,metalness,emissive]=looks[hand]
+    rig.mesh.material=new T.MeshStandardMaterial({color,roughness,metalness,emissive,emissiveIntensity:.55,alphaHash:true})
+    rig.mesh.material.onBeforeCompile=shader=>{
+      rig.depthMesh.material.onBeforeCompile(shader)
+      shader.vertexShader='varying float forearmLength;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nforearmLength=position.z;')
+      shader.fragmentShader='varying float forearmLength;\n'+shader.fragmentShader.replace('#include <alphahash_fragment>',
+        'diffuseColor.a *= 1.0 - smoothstep(0.065, 0.171, forearmLength);\n#include <alphahash_fragment>')
+    }
+    scene.add(rig.root)
+    return ()=>{}
+  }
   rig.mesh.material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     uniforms:{background,pulse:{value:0},hue:{value:hue},deep:{value:deep},time:{value:0},tips:{value:tips}},
@@ -172,17 +187,17 @@ export function starlight(scene,rig,space,background,hues){
         vec3 through=vec3(texture2D(background,uv+offset*.95).r,
           texture2D(background,uv+offset).g,texture2D(background,uv+offset*1.05).b);
         light+=through*(vec3(.14,.18,.24)+hue*.29)*(1.-rim);
-        gl_FragColor=vec4(light,fade*.975);
+        gl_FragColor=vec4(light,fade*${hand==='stars'?'.36':'.975'});
         #include <colorspace_fragment>
       }`
   })
   scene.add(rig.root)
-  const stars=constellation(scene,rig,hue)
+  const stars=(intensity>0||hand==='stars')?constellation(scene,rig,hue,seconds,intensity):null
   const pt=vec()
   return (t,track,down,pulse)=>{
-    stars(t%20+(left?0:1.63),pulse)
+    stars?.(t%seconds+(left?0:1.63),pulse)
     rig.mesh.material.uniforms.pulse.value=pulse
-    rig.mesh.material.uniforms.time.value=t%20*Math.PI/10
+    rig.mesh.material.uniforms.time.value=t%seconds*Math.PI*2/seconds
     tips.forEach((v,j)=>{
       const c=track.byFinger[j+1].find(c=>c.start<=t*1000&&t*1000<=c.up)
       contactPoint(rig,j+1,pt)

@@ -1,16 +1,15 @@
 import {lens} from './lens'
 import * as T from 'three'
-import {orbit} from './orbit'
 import {themes} from './themes.mjs'
-import {accents,beamTime} from './accents.mjs'
-import {ambience} from './ambience'
+import {accents,beamTime,strikeAge} from './accents.mjs'
 import {cameraFor} from './camera'
 import {buildCase} from './cases'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {keyCenter, keyWidth, isBlack} from '../vendor/etude/keyboard'
 import {starlight} from './starlight'
 import {contactPoint} from '../vendor/etude/ik'
+import {environment,environmentLight} from './environments'
+import {backgroundCues} from './background-cues.mjs'
 
 // One reflected ray per fragment. The MIDI plane and articulated finger capsules
 // stay in world space, so even off-screen notes and fingertips can be reflected.
@@ -95,7 +94,7 @@ const keyLight=`
 const clamp=x=>Math.max(0,Math.min(x,1))
 const rand=i=>{const r=Math.sin(3.2+i*37.456)*8271.6;return r-Math.floor(r)}
 
-function instrument(scene,player,model,hues,beams,loop){
+function instrument(scene,player,model,hues,beams,loop,seconds,ground){
   const hands=player.hands
   const space=model==='orbit'
   const strikes=Array.from({length:6},()=>new T.Vector4(0,0,1,0))
@@ -115,7 +114,7 @@ function instrument(scene,player,model,hues,beams,loop){
       '#include <project_vertex>\nkeyPos=(modelMatrix*vec4(transformed,1.)).xyz;')
     shader.fragmentShader=reflections+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 ray=reflect(normalize(keyPos-cameraPosition),inverseTransformDirection(normal,viewMatrix));
-      ${this===palette.shell?'outgoingLight*=vec3(.045,.069,.135);':''}
+      ${this===palette.shell?'outgoingLight*=vec3(.47,.54,.65);':''}
       outgoingLight+=lacquer(ray,${this===palette.shell?'false':'true'})*${this===palette.shell?'.39':'.37'};
       #include <opaque_fragment>`)
   }
@@ -141,7 +140,7 @@ function instrument(scene,player,model,hues,beams,loop){
       outgoingLight*=exp(-1.16*occlusion);
       #include <opaque_fragment>`)
   }
-  const palette=buildCase(scene,model,hues)
+  const palette=buildCase(scene,model,hues,ground)
   if(space)palette.shell.onBeforeCompile=reflect
   const white=new RoundedBoxGeometry(keyWidth(60),22,150,3,1)
   const black=new RoundedBoxGeometry(keyWidth(61),20.7,95,4,1.25)
@@ -166,7 +165,7 @@ function instrument(scene,player,model,hues,beams,loop){
     if(space){
       let i=0
       for(const c of contacts){
-        const dt=(t-c.on/1000+(loop?20:0))%20
+        const dt=strikeAge(t,c.on,loop,seconds)
         if(dt<0)continue
         if(i===6)break
         if(dt>.55)continue
@@ -199,7 +198,7 @@ function halo(){
   return new T.CanvasTexture(c)
 }
 
-function waterfall(scene,notes,space,hues,contacts,beams,loop,byNote){
+function waterfall(scene,notes,space,hues,contacts,beams,loop,byNote,intensity,seconds){
   const texture=halo(),white=new T.Color(2.5,2.7,3.)
   function glow(color){
     const s=new T.Sprite(new T.SpriteMaterial({map:texture,color,blending:T.AdditiveBlending,depthWrite:false,transparent:true}))
@@ -208,9 +207,8 @@ function waterfall(scene,notes,space,hues,contacts,beams,loop,byNote){
   }
   // The luminous head tracks the onset. Its wake extends behind the held note.
   const geom=new T.PlaneGeometry(1,1)
-  const ribbons=notes.map((n,i)=>{
-    const color=hues[n.side]
-    const strength=byNote.get(n.id).strength
+  function makeRibbon(){
+    const color=0xffffff
     const bar=new T.Mesh(geom,new T.ShaderMaterial({
       transparent:true,depthWrite:false,side:T.FrontSide,
       uniforms:{space:{value:space},themed:{value:!!hues.id},tint:{value:new T.Color(color)},height:{value:1},phase:{value:0}},
@@ -240,8 +238,6 @@ function waterfall(scene,notes,space,hues,contacts,beams,loop,byNote){
       }`
     }))
     bar.rotation.x=-.48
-    const width=(space?(isBlack(n.pitch)?12:17):isBlack(n.pitch)?11:16)*(.91+.21*strength)
-    bar.scale.x=width*5
     bar.renderOrder=3
     scene.add(bar)
     const trail=new T.Mesh(geom,new T.ShaderMaterial({
@@ -264,33 +260,65 @@ function waterfall(scene,notes,space,hues,contacts,beams,loop,byNote){
     scene.add(trail)
     const flare=glow(color), streak=glow(color), plume=glow(color)
     flare.renderOrder=streak.renderOrder=4
-    const sparks=Array.from({length:Math.round(17+40*strength)},()=>glow(color))
-    return {n,i,strength,contact:contacts.get(n.id),bar,trail,width,flare,streak,plume,sparks,x:keyCenter(n.pitch)}
-  })
+    return {bar,trail,flare,streak,plume}
+  }
+  const ribbons=[]
+  const releaseUntil=[]
+  for(const n of notes)releaseUntil.push(Math.max(releaseUntil.at(-1)??0,n.offMs+650,n.onMs+607))
+  function activeAt(t){
+    const time=t*1000
+    let low=0,high=releaseUntil.length
+    while(low<high){
+      const middle=(low+high)>>>1
+      if(releaseUntil[middle]<time)low=middle+1
+      else high=middle
+    }
+    const active=[]
+    for(let i=low;i<notes.length&&notes[i].onMs<time+1050/174*1000;i++)active.push(i)
+    return active
+  }
+  const sparkPool=Array.from({length:Math.round(960*intensity)},()=>glow(0xffffff))
   const light=[0,1,2,3,4,5].map(()=>{
     const l=new T.PointLight(0xffffff,0,155,2)
     scene.add(l)
     return l
   })
-  const dust=Array.from({length:200},(_,i)=>{
+  const dust=Array.from({length:Math.round(200*intensity)},(_,i)=>{
     const s=glow(hues.id?(i%2?hues.left:hues.right):i%3?0x73c6ff:0xffbd77)
     s.scale.setScalar(2+rand(i)*(space?6:10))
     return s
   })
   return t=>{
-    let used=0,visible=0
+    let used=0,visible=0,sparkIndex=0,ribbonIndex=0
     const tones=new Map()
     dust.forEach((s,i)=>{
-      const progress=(rand(i*7)+t*(loop?1/20:13/620))%1
+      const progress=(rand(i*7)+t*(loop?1/seconds:13/620))%1
       s.position.set(40+rand(i*3)*1160,8+progress*620,-200-rand(i*5)*380)
       s.material.opacity=(.32+.16*Math.sin(i*14+t*Math.PI*.3))*Math.min(1,progress*10,(1-progress)*10)
     })
-    for(const {n,i,strength,contact,bar,trail,flare,streak,plume,sparks,width,x} of ribbons){
-      const time=beamTime(t,n,loop)
+    const active=activeAt(t)
+    if(loop&&t+1050/174>seconds)active.unshift(...activeAt(t-seconds).filter(i=>beamTime(t,notes[i],true,seconds)<t))
+    for(const i of new Set(active)){
+      const n=notes[i]
+      const time=beamTime(t,n,loop,seconds)
       const dt=time-n.onMs/1000, left=n.offMs/1000-time
       const a=Math.max(0,-dt*174),b=left*174
       const len=b-a-2,mid=a+len/2
-      bar.visible=a<1050&&len>.6
+      const incoming=a<1050&&len>.6
+      const fire=dt>=0&&left>-.4
+      if(!incoming&&!fire&&(dt<0||dt>.607))continue
+      const slot=ribbons[ribbonIndex]??(ribbons[ribbonIndex]=makeRibbon())
+      ribbonIndex++
+      const {bar,trail,flare,streak,plume}=slot
+      const strength=byNote.get(n.id).strength,contact=contacts.get(n.id),x=keyCenter(n.pitch)
+      const width=(space?(isBlack(n.pitch)?12:17):isBlack(n.pitch)?11:16)*(.91+.21*strength)
+      const sparkCount=Math.round((17+40*strength)*intensity)
+      const color=hues[n.side]
+      bar.material.uniforms.tint.value.set(color)
+      trail.material.uniforms.hue.value.set(color)
+      for(const sprite of [flare,streak,plume])sprite.material.color.set(color)
+      bar.scale.x=width*5
+      bar.visible=incoming
       plume.visible=bar.visible
       trail.visible=bar.visible
       if(bar.visible){
@@ -308,7 +336,6 @@ function waterfall(scene,notes,space,hues,contacts,beams,loop,byNote){
         plume.scale.set(111,len+102,1)
         plume.material.opacity=(space?.18:.31)*(1+.53*strength)
       }
-      const fire=dt>=0&&left>-.4
       flare.visible=streak.visible=fire
       if(fire){
         tones.set(n.pitch,n.side)
@@ -325,11 +352,13 @@ function waterfall(scene,notes,space,hues,contacts,beams,loop,byNote){
           l.position.copy(flare.position).y+=31
         }
       }
-      for(let j=0;j<sparks.length;j++){
-        const s=sparks[j],k=i*103+j
+      if(dt<0||dt>.607)continue
+      for(let j=0;j<sparkCount&&sparkIndex<sparkPool.length;j++){
+        const k=i*103+j
         const u=dt-rand(k)*.037
-        s.visible=u>=0&&u<.57
-        if(!s.visible)continue
+        if(u<0||u>=.57)continue
+        const s=sparkPool[sparkIndex++]
+        s.visible=true
         const speed=.84+.65*strength
         s.position.set(contact.at.x+(rand(k+20)-.5)*u*435*speed,
           contact.at.y-contact.drop+2+u*(182+rand(k+4)*312)*speed-540*u*u,contact.at.z+u*(rand(k+8)-.5)*320*speed)
@@ -337,77 +366,74 @@ function waterfall(scene,notes,space,hues,contacts,beams,loop,byNote){
         const size=(1.25+rand(k+2)*5)*(1-u)*(.65+n.velocity)*speed
         s.scale.set(size,size*(j%4===0?2.6:1),1)
         s.material.rotation=-Math.atan2((rand(k+20)-.5)*435,182+rand(k+4)*312-1080*u)
-        s.material.opacity=(1-u/.57)**1.5*1.86
+        s.material.opacity=(1-u/.57)**1.5*1.86*intensity
       }
     }
+    for(;ribbonIndex<ribbons.length;ribbonIndex++){
+      for(const object of Object.values(ribbons[ribbonIndex]))object.visible=false
+    }
+    for(;sparkIndex<sparkPool.length;sparkIndex++)sparkPool[sparkIndex].visible=false
     for(;visible<beams.length;visible++)beams[visible].w=0
     for(;used<light.length;used++)light[used].intensity=0
     return tones
   }
 }
 
-export function stage(player,notes,width,height,model,{theme='original',loop=false}={}){
+export function stage(player,notes,width,height,model,{theme='original',loop=false,camera='classic',scene:landscape='classic',hand='crystal',intensity=1,seconds=20}={}){
   const space=model==='orbit'
   const hues=theme!=='original'?themes.find(h=>h.id===theme):space?{left:0x05dfff,right:0x9753ff}:{left:0x12bbff,right:0xff8829}
   if(!hues)throw Error('未知视觉主题')
-  const rhythm=accents(notes,loop)
+  const rhythm=accents(notes,loop,seconds)
   const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
+  if(Math.max(width,height)>renderer.capabilities.maxTextureSize)throw Error('显卡纹理尺寸不足，请选择较低画质')
   renderer.setSize(width,height,false)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.toneMapping=T.ACESFilmicToneMapping
   renderer.toneMappingExposure=space?.92:1.03
   const scene=new T.Scene()
-  const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    depthWrite:false,depthTest:false,
-    vertexShader:`varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,1.,1.);}`,
-    fragmentShader:`varying vec2 q;
-    void main(){
-      vec2 p=q*vec2(1.78,1.);
-      float mist=exp(-2.9*length(p-vec2(.62,1.12)));
-      float warm=exp(-4.*length(p-vec2(1.42,.96)));
-      float beam=.5+.5*sin(22.*p.x-8.*p.y+sin(10.*p.x-3.5*p.y));
-      gl_FragColor=vec4(vec3(.011,.021,.047)+mist*vec3(.025,.22,.35)*(.7+.3*beam)
-        +warm*vec3(.3,.125,.037)+vec3(.05,.11,.15)*exp(-3.*length(p-vec2(1.1,.0))),1.);
-    }`
-  }))
-  sky.frustumCulled=false
-  sky.renderOrder=-5
-  if(!space&&!hues.id)scene.add(sky)
-  const pm=new T.PMREMGenerator(renderer)
-  scene.environment=pm.fromScene(new RoomEnvironment(),.03).texture
-  scene.environmentIntensity=.36
-  scene.add(new T.HemisphereLight(0x94bdff,0x654640,.28))
-  const main=new T.DirectionalLight(space?0xb3d9ff:0xffebce,space?1.03:1.38)
-  if(hues.id)main.color.lerp(new T.Color(hues.right),.4)
-  main.position.set(310,590,-435)
+  const cue=backgroundCues(notes,loop,seconds)
+  const mood=environmentLight(renderer,landscape,hues)
+  scene.environment=mood.map
+  scene.environmentIntensity=.58
+  scene.add(new T.HemisphereLight(0x94bdff,0x654640,.31))
+  const main=new T.DirectionalLight(mood.main,space?1.02:1.28)
+  main.position.set(...mood.key)
   main.target.position.set(610,0,-70)
   main.castShadow=true
   main.shadow.mapSize.set(2048,2048)
-  Object.assign(main.shadow.camera,{left:-690,right:690,top:410,bottom:-410,near:5,far:1700})
+  Object.assign(main.shadow.camera,{left:-690,right:690,top:820,bottom:-870,near:5,far:5200})
   main.shadow.normalBias=.42
   main.shadow.bias=-.00018
   scene.add(main,main.target)
   const beams=Array.from({length:24},()=>new T.Vector4())
-  const piano=instrument(scene,player,model,hues,beams,loop)
-  const waterfallAt=waterfall(scene,notes,space,hues,player.contacts,beams,loop,rhythm.byNote)
+  const piano=instrument(scene,player,model,hues,beams,loop,seconds,landscape)
+  const waterfallAt=waterfall(scene,notes,space,hues,player.contacts,beams,loop,rhythm.byNote,intensity,seconds)
   const hands=new T.Scene(),background={value:null}
-  const rigs=player.parts.map(p=>starlight(hands,p.rig,space,background,hues))
-  const frameCamera=cameraFor(notes,player.contacts,width/height,loop)
+  hands.environment=scene.environment
+  hands.environmentIntensity=landscape==='galaxy'&&hand==='metal'?.91:.64
+  hands.add(new T.HemisphereLight(0xe5eaff,0x83809b,landscape==='lake'&&hand==='soft'?1.24:2))
+  const fill=new T.DirectionalLight(0xffede3,landscape==='lake'&&hand==='soft'?1.05:1.65)
+  fill.position.set(490,560,240)
+  hands.add(fill)
+  const rigs=player.parts.map(p=>starlight(hands,p.rig,space,background,hues,{hand,intensity,seconds}))
+  const frameCamera=cameraFor(notes,player.contacts,width/height,loop,camera,seconds,landscape)
   const cam=frameCamera(0)
-  const skyAt=hues.id?ambience(scene,hues,width/height):space?orbit(scene,width/height,loop):null
+  const skyAt=environment(scene,landscape,{renderer,camera:cam,portrait:height>width,model,seconds,loop,intensity,hues})
   const compose=lens(renderer,scene,cam,width,height,space,hands,background)
   const gl=renderer.getContext()
   const dbg=gl.getExtension('WEBGL_debug_renderer_info')
   console.log('WebGL',dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER))
   return t=>{
-    if(loop)t%=20
+    if(loop)t%=seconds
     const down=player.move(t*1000)
-    const {pulse,swell,ring}=rhythm.at(t)
+    const rhythmAt=rhythm.at(t)
+    const {pulse,ring}=rhythmAt
+    const music=cue(t,rhythmAt)
     rigs.forEach((update,i)=>update(t,player.parts[i].track,down,pulse))
-    piano(down,waterfallAt(t),t,ring)
+    piano(down,waterfallAt(t),t,intensity&&ring?{...ring,strength:ring.strength*intensity}:null)
     frameCamera(t)
-    skyAt?.(t,pulse*.68+swell,swell)
+    skyAt(t,music)
     compose()
     if(gl.isContextLost())throw Error('WebGL 上下文丢失')
     return renderer.domElement

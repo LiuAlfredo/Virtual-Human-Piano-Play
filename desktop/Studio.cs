@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -14,7 +15,9 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("棱镜 · 钢琴影室")]
 [assembly: AssemblyProduct("钢琴影室")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion(Build.Version)]
+[assembly: AssemblyFileVersion(Build.Version)]
+[assembly: AssemblyInformationalVersion(Build.ProductVersion)]
 
 static class Boot {
     public static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PrismPiano");
@@ -85,8 +88,9 @@ class Studio : Form {
     readonly Label status = new Label { Text = "棱镜  ·  钢琴影室     正在准备演奏环境…", Dock = DockStyle.Fill,
         TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.FromArgb(150,230,255), Font = new Font("Microsoft YaHei",14) };
     readonly Process server = new Process();
+    readonly string desktopToken = Guid.NewGuid().ToString("N");
     readonly TaskCompletionSource<string> listening = new TaskCompletionSource<string>();
-    bool busy, closing;
+    volatile bool busy, closing;
     IntPtr group;
 
     public Studio() {
@@ -111,6 +115,7 @@ class Studio : Form {
                 StandardOutputEncoding=Encoding.UTF8, StandardErrorEncoding=Encoding.UTF8
             };
             start.EnvironmentVariables["PRISM_EXPORTS"]=Boot.Output;
+            start.EnvironmentVariables["PRISM_DESKTOP_TOKEN"]=desktopToken;
             start.EnvironmentVariables.Remove("NODE_OPTIONS");
             start.EnvironmentVariables.Remove("NODE_PATH");
             server.StartInfo=start;
@@ -142,7 +147,7 @@ class Studio : Form {
     async Task OpenView(string url) {
         CoreWebView2Environment.SetLoaderDllFolderPath(Boot.Runtime);
         var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Boot.Home,"WebView"));
-        var view=new WebView2 {Dock=DockStyle.Fill, DefaultBackgroundColor=BackColor, AllowExternalDrop=false};
+        var view=new WebView2 {Dock=DockStyle.Fill, DefaultBackgroundColor=BackColor, AllowExternalDrop=true};
         Controls.Add(view);
         await view.EnsureCoreWebView2Async(env);
         var core=view.CoreWebView2;
@@ -157,9 +162,14 @@ class Studio : Form {
                 (target.Host=="www.midiclouds.com" || target.Host=="bitmidi.com" || target.Host=="www.hamienet.com"))
                 Process.Start(new ProcessStartInfo(target.AbsoluteUri) { UseShellExecute=true });
         };
-        core.WebMessageReceived += (o,e) => {
-            if(e.Source==url && e.WebMessageAsJson=="\"open-exports\"")
+        core.WebMessageReceived += async (o,e) => {
+            if(e.Source!=url) return;
+            if(e.WebMessageAsJson=="\"open-exports\"")
                 Process.Start(new ProcessStartInfo(Boot.Output) { UseShellExecute=true });
+            if(e.WebMessageAsJson=="\"reference-midi\"") await ReferenceMidi(url,core,null);
+            string message=e.WebMessageAsJson.Trim('"');
+            if(System.Text.RegularExpressions.Regex.IsMatch(message,@"\Areference-midi:[a-f0-9]{64}\z"))
+                await ReferenceMidi(url,core,message.Substring(15));
         };
         core.DownloadStarting += (o,e) => {
             var deferral=e.GetDeferral();
@@ -178,6 +188,25 @@ class Studio : Form {
             else status.Text="加载失败，请重新打开钢琴影室。";
         };
         core.Navigate(url);
+    }
+
+    async Task ReferenceMidi(string url,CoreWebView2 core,string expected) {
+        using (var dialog=new OpenFileDialog { Filter="MIDI 曲谱|*.mid;*.midi", CheckFileExists=true }) {
+            if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+            try {
+                using(var client=new WebClient {Encoding=Encoding.UTF8}) {
+                    client.Headers["Origin"]=url.TrimEnd('/');
+                    client.Headers["X-Prism-Desktop"]=desktopToken;
+                    if(expected!=null)client.Headers["X-Prism-Expected"]=expected;
+                    string result=await client.UploadStringTaskAsync(new Uri(url+"desktop-reference"),"POST",dialog.FileName);
+                    core.PostWebMessageAsJson(result);
+                }
+            } catch(WebException error) {
+                string message="无法读取所选曲谱。";
+                if(error.Response!=null)using(var stream=error.Response.GetResponseStream())using(var reader=new StreamReader(stream,Encoding.UTF8))message=reader.ReadToEnd();
+                MessageBox.Show(this,message,"钢琴影室",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+        }
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e) {

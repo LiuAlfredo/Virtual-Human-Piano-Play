@@ -142,22 +142,36 @@ export function score(id,start=null) {
 }
 
 // Apply phrasing once, before the score is shared by IK, animation and sound.
-export function performance(notes){
+export function performance(notes,seconds=20){
   const first=notes[0].onMs
   const bass=new Set(notes.filter(n=>n.side==='left').map(n=>n.onMs))
   const clock=ms=>{
     const t=ms-first
-    return 100+Math.round(t+11*Math.sin(t/750)+19*(1+Math.tanh((t-16800)/650)))
+    return 100+Math.round(t+11*Math.sin(t/750)+19*(1+Math.tanh((t-(seconds-3.2)*1000)/650)))
   }
   return notes.map(n=>{
     const t=(n.onMs-first)/1000
     const melody=n.side==='right'
-    const swell=.9+.065*Math.sin(t*1.45)+.15*Math.exp(-(((t-16)/3.3)**2))
+    const swell=.9+.065*Math.sin(t*1.45)+.15*Math.exp(-(((t-(seconds-4))/3.3)**2))
     const velocity=Math.min(1,n.velocity*swell*(melody?1.055:.96))
     // Slightly lead with the bass, keeping all notes of a hand together.
     const onMs=clock(n.onMs)+(melody&&bass.has(n.onMs)?6:0)
-    return {...n,onMs,offMs:Math.min(19480,clock(n.offMs)),velocity}
+    return {...n,onMs,offMs:Math.min(seconds*1000-520,clock(n.offMs)),velocity,
+      ...(n.explicitPedal?{pedalEndMs:clock(n.pedalEndMs)}:{})}
   }).sort((a,b)=>a.onMs-b.onMs||a.pitch-b.pitch)
+}
+
+export function studioScore(id,start,seconds){
+  const source=score(id,start)
+  if(seconds===20)return performance(source)
+  const first=source[0].onMs
+  const limit=first+(seconds-1)*1000
+  const events=[]
+  for(let shift=0;first+shift<limit;shift+=20000)for(const n of source){
+    if(n.onMs+shift>=limit)break
+    events.push({...n,id:String(events.length),onMs:n.onMs+shift,offMs:Math.min(limit,n.offMs+shift)})
+  }
+  return performance(events,seconds)
 }
 
 

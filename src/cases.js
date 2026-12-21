@@ -6,10 +6,12 @@ const metal=(color,roughness=.23,metalness=.78)=>new T.MeshStandardMaterial({col
 const led=(color,intensity)=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:intensity,metalness:.3,roughness:.24})
 const mid=613.23
 
-export function buildCase(scene,model,hues){
+export function buildCase(scene,model,hues,landscape){
   const group=new T.Group()
   group.position.x=mid
   scene.add(group)
+  const foot=landscape==='classic'?-275:landscape==='garden'?-322:-638
+  const legHeight=-foot-86
   const space=model==='orbit'
   const glass=model==='aurora', pearl=model==='selene'
   const black=metal(0x080c17,.21,.44)
@@ -83,7 +85,9 @@ export function buildCase(scene,model,hues){
     const rim=outline.getPoints(56).slice(0,-1).map(p=>[p.x,0,-p.y])
     const slab=(y,depth,m)=>{
       const g=new T.ExtrudeGeometry(outline,{depth,curveSegments:56,bevelSegments:4,bevelThickness:4,bevelSize:4})
-      put(g,m,0,y).rotation.x=-Math.PI/2
+      const board=put(g,m,0,y)
+      board.rotation.x=-Math.PI/2
+      board.castShadow=landscape!==undefined
     }
     slab(-91,68,shell)
     slab(-14,14,shell)
@@ -92,7 +96,7 @@ export function buildCase(scene,model,hues){
     arc(rim.map(([x,,z])=>[x*.986,4.3,z+7]),.85,trim)
     for(const dir of [-1,1]){
       const x=dir*606
-      put(new T.CylinderGeometry(29,18,552,24),shell,x,-362,-104)
+      put(new T.CylinderGeometry(29,18,legHeight,24),shell,x,foot+legHeight/2,-104).castShadow=landscape==='classic'
       put(new T.CylinderGeometry(30,30,8,24),gold,x,-105,-104)
       arc([[dir*2,-57,32],[dir*142,-56,32],[dir*461,-44,32],[dir*629,-50,32]],1.05,trim)
     }
@@ -192,6 +196,13 @@ export function buildCase(scene,model,hues){
         #include <colorspace_fragment>
         float mist=smoothstep(150.,265.,distanceBack)*${model==='lyra'?'.53':'.23'}+smoothstep(200.,650.,distanceBack)*.56;
         gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.016,.038,.074),min(.96,mist));`)
+    }
+  }
+  if(landscape==='classic'){
+    for(const [x,z] of [[-572,-120],[585,-120],[-320,-805]]){
+      const leg=put(new T.CylinderGeometry(24,17,legHeight,16),shell,x,foot+legHeight/2,z)
+      leg.castShadow=true
+      put(new T.CylinderGeometry(28,26,11,16),gold,x,foot+8,z)
     }
   }
   return {white:pearl?0xf7e8d5:glass?0xa4d9eb:0xc4c9d2,black:pearl?0x291922:glass?0x072636:0x090e16}

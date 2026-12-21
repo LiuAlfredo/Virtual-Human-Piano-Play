@@ -1,11 +1,16 @@
 // Keep the next pass of the waterfall in view while the current phrase resolves.
-export function beamTime(t,n,loop){
-  return loop&&t>n.offMs/1000+.65?t-20:t
+export function beamTime(t,n,loop,seconds=20){
+  return loop&&t>n.offMs/1000+.65?t-seconds:t
+}
+
+export function strikeAge(t,onMs,loop,seconds){
+  const age=t-onMs/1000
+  return loop?age-seconds*Math.floor(age/seconds):age
 }
 
 // Group near-simultaneous attacks, including chords played slightly rolled.
 // The loudest groups carry a travelling wave. A wider envelope drives the sky.
-export function accents(notes,loop){
+export function accents(notes,loop,seconds=20){
   const chords=[],byNote=new Map()
   for(const n of [...notes].sort((a,b)=>a.onMs-b.onMs)){
     if(!chords.length||n.onMs-chords.at(-1).on>45)
@@ -25,7 +30,7 @@ export function accents(notes,loop){
     let pulse=0,swell=0,ring=null
     for(const c of chords){
       let age=t-c.on/1000
-      if(loop)age-=20*Math.round(age/20)
+      if(loop)age-=seconds*Math.round(age/seconds)
       if(Math.abs(age)>3)continue
       swell=Math.max(swell,c.strength*Math.exp(-age*age/1.4))
       if(age<0)continue

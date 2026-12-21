@@ -64,7 +64,8 @@ video,#poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contai
 #save{font-weight:600}
 #folder{color:#94e3ff;font-size:13px;padding:0}
 progress{width:100%;height:6px;accent-color:#77e5ff;display:block;margin:16px 0 8px}
-#note,#feedback{color:#a0c3d3;margin:10px 0;font-size:13px;overflow-wrap:anywhere}
+#note,#feedback,#selectionNote{color:#a0c3d3;margin:10px 0;font-size:13px;overflow-wrap:anywhere}
+#selectionNote:empty{display:none}
 #note.error,#feedback.error{color:#ffbe95}
 #models,#themes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .cards button{border:1px solid #ffffff1c;border-radius:8px;padding:0;overflow:hidden;position:relative;text-align:left}
@@ -102,7 +103,31 @@ article.landscape{grid-template-columns:1fr}
 .landscape #setup>.row,.landscape #setup>.fields,.landscape #setup>h3:first-of-type{grid-column:1}
 .landscape #looks{grid-column:2;grid-row:1/6}
 .landscape #looks h3:first-child{margin-top:0}
-.landscape #render,.landscape #note,.landscape progress{grid-column:1/-1}
+.landscape #actions,.landscape #note,.landscape progress{grid-column:1/-1}
+#stage>.row:first-child{align-items:flex-start;flex-wrap:wrap}
+#stage #previewActions{margin:0}
+#safeGuide{pointer-events:none;position:absolute;inset:10% 10% 16%;border:1px dashed #a5eeff;border-radius:4px}
+#cinema{margin-top:14px}
+#cinema summary{cursor:pointer;color:#a0c3d3}
+#cinema .fields{margin:8px 0}
+#workspace{border-top:1px solid #ffffff21;margin-top:20px;padding-top:12px}
+#workspace .panel{margin:12px 0}
+#workspace .item{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #ffffff20}
+#workspace .item img{width:42px;height:42px;object-fit:cover;border-radius:5px}
+#workspace .item span{flex:1;overflow-wrap:anywhere}
+#dropMidi{border:1px dashed #77cde365;border-radius:10px;padding:8px;display:flex;gap:8px;align-items:center;margin-bottom:10px}
+#dropMidi.dragging{background:#60d9ff22;border-color:#8eeaff}
+#importNote{display:block;overflow-wrap:anywhere}
+#tracks label{display:inline-flex;align-items:center;margin-right:10px}
+#timeline{width:100%;height:58px;display:block;border:1px solid #ffffff25;border-radius:7px;margin-top:8px;cursor:crosshair}
+#candidates{display:grid;gap:6px;margin-top:8px}
+.candidate{padding:7px;border:1px solid #ffffff25;border-radius:7px}
+.candidate .row{justify-content:flex-start;flex-wrap:wrap}
+.candidate[aria-current=true]{border-color:#8eeaff}
+#clip .row,#previewActions,#actions{flex-wrap:wrap}
+#actions{display:flex;gap:9px;margin-top:16px}
+#actions #render{margin:0;flex:1;width:auto}
+select{border:1px solid #77cde365;background:#081320;color:inherit;font:inherit;border-radius:7px;padding:5px;max-width:100%}
 footer{padding:16px 0;margin-top:3vh;border-top:1px solid #ffffff18;flex-wrap:wrap}
 @media(min-width:946px){
   aside:has(#clip:not([hidden])) #list{max-height:clamp(150px,100vh - 690px,400px)}
@@ -131,6 +156,10 @@ footer{padding:16px 0;margin-top:3vh;border-top:1px solid #ffffff18;flex-wrap:wr
 <section>
 <aside>
 <h1>搜索曲谱</h1>
+<div id="dropMidi"><button id="importMidi" class="go">导入 MIDI</button><small>把 .mid 或 .midi 文件拖到这里</small></div>
+<label><input id="keepMidi" type="checkbox">复制到本机曲库</label> <button id="referenceMidi" class="go" hidden>引用原文件…</button>
+<input id="midiFile" type="file" accept=".mid,.midi" hidden>
+<small id="importNote" role="status"></small>
 <form role="search">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 6 6"/></svg>
 <input type="search" id="query" aria-label="歌名或歌手" placeholder="输入歌名、歌手或作品名" maxlength="80" autocomplete="off">
@@ -145,29 +174,41 @@ footer{padding:16px 0;margin-top:3vh;border-top:1px solid #ffffff18;flex-wrap:wr
 <div class="row"><h2>演奏片段</h2>
 <div class="choices" id="mode" role="group" aria-label="选段方式"><button value="auto" aria-pressed="true">自动</button><button value="manual" aria-pressed="false">手动选段</button></div></div>
 <small id="tip"></small>
+<canvas id="timeline" width="640" height="112" aria-label="整曲音符密度与力度分布" hidden></canvas>
+<div id="tracks" hidden></div>
+<div id="candidates" aria-label="推荐片段" hidden></div>
+<div id="recommend" hidden></div>
 <div id="clip" hidden>
-<div class="row"><label for="from">起点（秒）</label><input id="from" type="number" min="0" step="0.1" value="0"></div>
-<input aria-label="调整起点" type="range" id="start" min="0" value="0" step="0.1">
+<div class="row"><label for="from">起点（秒）</label><input id="from" type="number" min="0" step="any" value="0"></div>
+<input aria-label="调整起点" type="range" id="start" min="0" value="0" step="any">
 <div class="row"><small>0:00</small><small id="limit"></small></div>
+<div class="row" id="beatControls" hidden>
+<label><input id="snap" type="checkbox">吸附到拍</label>
+<button class="go" data-step="-bar">前一小节</button><button class="go" data-step="-beat">前一拍</button><button class="go" data-step="beat">后一拍</button><button class="go" data-step="bar">后一小节</button>
+</div>
 </div>
 <button class="go" id="listen">试听 20 秒</button>
+<button class="go" id="seam" hidden>试听首尾衔接</button>
 <audio controls hidden></audio>
 <div id="feedback" role="status"></div>
+<div id="selectionNote" role="status"></div>
 </div>
 </aside>
 <article>
 <div id="stage">
 <div class="row"><div id="details"><h2 id="title"></h2><small id="part"></small></div>
-<button class="go" id="preview">预览封面</button></div>
-<figure><img id="poster" alt="效果预览"><div id="sample">主题示意</div><video controls playsinline hidden></video></figure>
+<div class="row" id="previewActions"><select id="previewPlatform" aria-label="预览或播放的平台" hidden><option value="douyin">抖音</option><option value="tiktok">TikTok</option></select><button class="go" id="preview">预览封面</button><button class="go" id="trial">预览前 3 秒</button><button class="go" id="fullPreview">完整低清预览</button><button class="go" id="returnVideo" hidden>返回成片</button></div></div>
+<figure><img id="poster" alt="效果预览"><div id="sample">主题示意</div><video controls playsinline hidden></video><div id="safeGuide" hidden></div></figure>
 <div class="row" id="exports"><a id="save" hidden download>另存视频</a><a id="douyin" hidden download>抖音封面</a><a id="tiktok" hidden download>TikTok 封面</a><button id="folder" hidden>打开成片文件夹</button></div>
 </div>
 <div id="setup">
 <div class="row"><h2>出片设置</h2><label><input type="checkbox" id="loop" checked>无缝循环</label></div>
 <div class="fields">
 <div class="choices" id="format" role="group" aria-label="画幅"><button value="portrait">竖屏 9:16</button><button value="landscape">横屏 16:9</button></div>
-<div class="choices" id="platform" role="group" aria-label="发布平台"><button value="douyin">抖音</button><button value="tiktok">TikTok</button></div>
+<div class="choices" id="platform" role="group" aria-label="发布平台"><button value="douyin">抖音</button><button value="tiktok">TikTok</button><button value="both">双平台</button></div>
 </div>
+<label>画质 <select id="quality"><option value="quick">快速分享 · 1080p 30 fps</option><option value="standard">标准发布 · 1080p 60 fps</option><option value="high">高清发布 · 2K 60 fps</option><option value="original" selected>原画 · 2K 60 fps</option><option value="ultra">4K · 60 fps</option></select></label>
+<label>时长 <select id="length"><option value="15">15 秒</option><option value="20" selected>20 秒</option><option value="30">30 秒</option><option value="60">60 秒</option><option value="full">整曲</option></select></label>
 <h3>片头与封面</h3>
 <div class="fields">
 <label>抖音主标题<input id="zh" maxlength="128"></label>
@@ -177,21 +218,43 @@ footer{padding:16px 0;margin-top:3vh;border-top:1px solid #ffffff18;flex-wrap:wr
 <h3>钢琴造型</h3><div id="models" class="cards"></div>
 <h3>视觉主题</h3><div id="themes" class="cards"></div>
 </div>
-<button id="render" class="primary" disabled>生成 2K 视频</button>
+<details id="cinema">
+<summary>运镜、手部、音色与封面</summary>
+<div class="fields" id="appearances"></div>
+<label>编码 <select id="encoder"><option value="software">软件编码（libx264）</option><option value="auto">尝试硬件编码</option></select></label>
+<div class="fields">
+<label>特效强度 <input id="intensity" type="range" min="0" max="1" step="0.05" value="1"></label>
+<label><input type="checkbox" id="safe">显示标题安全区域</label>
+<label>片头开始（秒）<input id="titleStart" type="number" min="0" max="20" step="0.01" value="0"></label>
+<label>片头结束（秒）<input id="titleEnd" type="number" min="0" max="20" step="0.01" value="2.85"></label>
+<label>抖音封面（秒）<input id="cover-douyin" type="number" min="0" max="20" step="0.01" placeholder="自动"></label>
+<label>TikTok 封面（秒）<input id="cover-tiktok" type="number" min="0" max="20" step="0.01" placeholder="自动"></label>
+</div>
+</details>
+<div id="actions"><button id="render" class="primary" disabled>生成 2K 视频</button><button id="enqueue" class="go">加入队列</button><button id="cancel" class="go" hidden>取消任务</button></div>
 <progress aria-label="渲染进度" max="1200" value="0" hidden></progress><div role="status" id="note"></div>
 </div>
 </article>
 </section>
+<div id="workspace">
+<details class="panel"><summary>渲染队列 <span id="queueProgress"></span></summary><button class="go" id="queueToggle">暂停后续任务</button><div id="queueList"></div></details>
+<details class="panel"><summary>我的作品</summary><div id="workList"></div><div id="workPlayer" hidden><video controls playsinline style="position:static;width:min(100%,640px);max-height:65vh"></video></div></details>
+<details class="panel"><summary>我的预设</summary><div class="item"><label>预设名称 <input id="presetName" maxlength="64"></label><button class="go" id="savePreset">保存当前风格</button></div><div id="presetList"></div></details>
+<div role="status" id="workspaceNote"></div>
+</div>
 <footer><span id="spec"></span><span>仅使用有权使用的曲谱　·　成片及双平台封面保存在 exports 文件夹</span></footer>
 </main>
 <script type="module">
 import {sound} from './audio.js'
-import {edition,dimensions} from './publish.mjs'
+import {settings,edition,presetStyle,dimensions,appearances} from './publish.mjs'
 const $=s=>document.querySelector(s)
 const desktop=window.chrome?.webview
 if(desktop){
   $('#folder').hidden=false
   $('#folder').onclick=()=>desktop.postMessage('open-exports')
+  $('#referenceMidi').hidden=false
+  $('#referenceMidi').onclick=()=>desktop.postMessage('reference-midi')
+  desktop.addEventListener('message',e=>{if(e.data?.song)acceptImport(e.data.song)})
 }
 function element(tag,text,cls){
   const el=document.createElement(tag)
@@ -201,9 +264,15 @@ function element(tag,text,cls){
 }
 let selected,style='orbit',movie='',songs,job,models,files,sources,themes,submitting=false
 let query='',filter='all',matches={},failed=[],request,offline=false
-let options,range,revision=0,loading=false,loadingRange=false
-let showingCover=false
+let options,range,rangeRequest,revision=0,loading=false,loadingRange=false
+let localSongs=[],works=[],showingCover=false,hiddenTrial='',cancelPending=false,listenPlan,statusRevision=0
+let lastPreviewKey='',hasPoster=false,advice
+let queued=[],paused=false,presets=[],workspaceFingerprint=''
 const audio=$('audio'),video=$('video')
+const platformNames={douyin:'抖音',tiktok:'TikTok',both:'抖音 + TikTok'}
+const niceTime=value=>Number(value.toFixed(6)).toString()
+const renderPlatform=()=>options.platform==='both'?$('#previewPlatform').value:options.platform
+const outputSeconds=()=>options.length==='full'?(range?.seconds??listenPlan?.seconds):(options.length??20)
 const feedback=(msg='',error=false)=>{
   $('#feedback').textContent=msg
   $('#feedback').classList.toggle('error',error)
@@ -211,7 +280,7 @@ const feedback=(msg='',error=false)=>{
 function stopAudio(){
   revision++
   loading=false
-  loadingRange=false
+  listenPlan=null
   audio.pause()
   if(audio.src)URL.revokeObjectURL(audio.src)
   audio.removeAttribute('src')
@@ -221,155 +290,414 @@ function stopAudio(){
 video.onplay=()=>audio.pause()
 audio.onplay=()=>video.pause()
 function select(song,restore){
-  if(selected?.id===song.id&&!restore)return
+  if(selected?.id===song.id&&!restore&&!options.snapshot)return
   stopAudio()
   range=null
   showingCover=false
   selected=song
-  $('#zh').value=restore?.zh||song.zh
-  $('#en').value=restore?.en||song.en
-  options={format:'portrait',platform:'douyin',loop:true,theme:'original',...options,
-    zh:song.zh,en:song.en,start:null,...restore}
+  $('#zh').value=restore?.zh??song.zh
+  $('#en').value=restore?.en??song.en
+  options={format:'portrait',platform:'douyin',loop:true,theme:'original',quality:'original',...options,
+    zh:song.zh,en:song.en,start:null,tracks:undefined,snapshot:undefined,...restore}
+  $('#selectionNote').textContent=''
+  useFullScore()
   $('#loop').checked=options.loop
-  if(options.start!==null)manual(options.start)
+  if(restore?.previewPlatform)$('#previewPlatform').value=restore.previewPlatform
+  const current=normalized()
+  for(const key of Object.keys(appearances))$('#opt-'+key).value=current[key]
+  for(const key of ['titleStart','titleEnd','intensity'])$('#'+key).value=current[key]
+  for(const id of ['douyin','tiktok'])$('#cover-'+id).value=current.coverTimes[id]??''
+  loadRange()
 }
 const press=(group,value)=>{
   for(const b of $(group).children)b.setAttribute('aria-pressed',b.value===value)
 }
-const key=()=>edition(selected,style,options)
+const normalized=(overrides={})=>settings(selected,{...options,previewPlatform:renderPlatform(),...overrides},themes)
+const key=()=>edition(selected,style,normalized())
 function show(){
   const model=models.find(m=>m.id===style)
   const theme=themes.find(t=>t.id===options.theme)
   const portrait=options.format==='portrait'
   const name=key()
+  const platform=renderPlatform()
   const same=job&&edition(job.song,job.style,job.options)===name
   const busy=job?.state==='working'
-  const cover=same&&job.state==='done'&&job.cover
-  const legacy=!portrait&&!options.loop&&options.platform==='douyin'&&options.theme==='original'&&options.start===null&&options.zh===selected.zh&&options.en===selected.en
-  const file=files.find(f=>f.startsWith(name+'-')&&/^\d+\.mp4$/.test(f.slice(name.length+1)))||
-    (legacy&&files.find(f=>f.startsWith(selected.id+'-'+style+'-')&&f.split('-').length===3))||''
+  const current=works.find(w=>w.key===name)
+  const outputs=current?.outputs||(same?job.outputs:undefined)
+  const output=outputs?.[platform]
+  const samePreview=same&&(job.options.previewPlatform??platform)===platform
+  const cover=samePreview&&job.state==='done'&&job.cover
+  const previewKey=name+'/'+platform
+  const recommended=advice?.key===previewKey&&advice.taskId===job?.taskId
+  if(job?.trial&&hiddenTrial!==job.trial&&(!samePreview&&!recommended||lastPreviewKey&&lastPreviewKey!==previewKey))discardTrial()
+  lastPreviewKey=previewKey
+  const trial=(samePreview||recommended)&&job.state==='done'&&job.trial!==hiddenTrial&&job.trial
+  const file=trial||output?.file||''
   for(const row of $('#list').children){
     const pick=row.querySelector('.pick'),btn=row.querySelector('.go')
     pick.setAttribute('aria-pressed',pick.value===selected.id)
     row.classList.toggle('selected',pick.value===selected.id)
     btn.disabled=busy||submitting||offline||loadingRange
-    btn.textContent=busy&&pick.value===job.id?(job.preview?'预览中':Math.round(job.frame/12)+'%'):'生成'
+    btn.textContent=busy&&pick.value===job.id?'处理中':'生成'
   }
   for(const [id,value] of Object.entries({models:style,themes:options.theme,format:options.format,platform:options.platform,mode:options.start===null?'auto':'manual'}))press('#'+id,value)
   $('article').classList.toggle('landscape',!portrait)
   $('#title').textContent=selected.title||selected.zh
   $('#title').title=$('#title').textContent
-  $('#part').textContent=[model.name,theme.name,portrait?'竖屏 9:16':'横屏 16:9',options.platform==='douyin'?'抖音':'TikTok'].join(' · ')
-  $('#spec').textContent='本机渲染　·　'+dimensions(options.format).join(' × ')+'　/　60 fps　/　20 秒　/　MP4'
+  $('#part').textContent=[model.name,theme.name,portrait?'竖屏 9:16':'横屏 16:9',platformNames[options.platform]].join(' · ')
+  $('#quality').value=options.quality
+  $('#length').value=options.length??20
+  $('#encoder').value=options.encoder??'software'
+  $('#previewPlatform').hidden=options.platform!=='both'
+  const length=outputSeconds()
+  for(const id of ['titleStart','titleEnd','cover-douyin','cover-tiktok'])$('#'+id).max=length??600
+  $('#spec').textContent='本机渲染　·　'+dimensions(options.format,false,options.quality).join(' × ')+'　/　'+(options.quality==='quick'?30:60)+' fps　/　'+(length===undefined?'整曲':length+' 秒')+'　/　MP4'
   $('#clip').hidden=!range||options.start===null
-  $('#tip').textContent=loadingRange?'正在读取曲谱时长…':options.start===null?
-    (selected.source?'按曲谱密度自动选段。试听谱可能只有前奏。':'播放内置编曲，可选任意起点试听。'):
-    selected.source?'曲谱 '+range?.duration.toFixed(1)+' 秒，从所选位置取最多 19 秒，保留琴音余韵。':'从下一组音符开始，曲尾接回开头，演奏一轮。'
-  $('#listen').textContent=loading?'正在混音…':audio.hidden?'试听 20 秒':'重新试听'
-  $('#listen').disabled=loading||loadingRange||offline
-  $('#mode [value=manual]').disabled=loadingRange||offline
+  const actual=options.start??range?.autoStart
+  const first=listenPlan?.firstNote??(options.start===null?range?.actualFirstNote:undefined)
+  const location=actual===undefined||actual===null?'':'起点 '+niceTime(actual)+' 秒'+(Number.isFinite(first)?' · 源谱首音 '+niceTime(first)+' 秒':'')+' · 成片 '+(length??'整曲')+' 秒'
+  $('#tip').textContent=loadingRange?'正在读取曲谱…':range?(selected.source?
+    '源谱 '+niceTime(range.duration)+' 秒 · 音符分布 · '+location+(range.tempo?.length?' · '+range.tempo.map(t=>Math.round(t.bpm)).filter((v,i,a)=>a.indexOf(v)===i).slice(0,4).join(' / ')+' BPM':''):
+    '内置编曲，曲尾接回开头 · '+location):''
+  $('#listen').textContent=loading?'正在混音…':audio.hidden?(length===undefined?'试听整曲':`试听 ${length} 秒`):'重新试听'
+  $('#listen').disabled=loading||!range||loadingRange||offline
+  $('#mode [value=manual]').disabled=loadingRange||offline||options.length==='full'
+  for(const card of $('#candidates').children)card.setAttribute('aria-current',Number(card.dataset.start)===actual)
+  $('#seam').hidden=!options.loop
+  $('#seam').disabled=$('#listen').disabled
+  paintTimeline()
   const sample=portrait?'themes/'+options.theme+'.jpg':(selected.source?'canon':selected.id)+'-'+style+'.jpg'
-  const poster=cover||sample
+  const poster=cover||output?.cover||sample
   if(movie!==file)showingCover=false
-  const withCovers=file.startsWith(name+'-')
-  const image=withCovers?file.replace(/\.mp4$/,'-'+options.platform+'.jpg'):poster
+  const withCovers=!!output&&!trial
+  const image=withCovers?output.cover:poster
+  hasPoster=poster!==sample&&!trial
   if($('#poster').getAttribute('src')!==image)$('#poster').src=image
-  $('#sample').hidden=!!file||!!cover
+  $('#sample').hidden=(!!file&&!showingCover)||poster!==sample
   $('#sample').textContent=(portrait?'主题':'琴型')+'示意 · 点「预览封面」查看实际效果'
-  $('#preview').hidden=!!file&&!withCovers
+  $('#preview').hidden=false
+  $('#returnVideo').hidden=!trial
   $('#preview').textContent=showingCover?'返回视频':'预览封面'
   $('#poster').hidden=!!file&&!showingCover
   video.hidden=!file||showingCover
   if(movie!==file){
     movie=file
-    $('#save').hidden=!movie
-    const label=options.zh.replace(/[\\/:*?"<>|]/g,' ').slice(0,60)+' · '+model.name+' · '+theme.name
-    for(const platform of ['douyin','tiktok']){
-      const link=$('#'+platform)
-      link.hidden=!withCovers
-      if(withCovers){
-        link.href=file.replace(/\.mp4$/,'-'+platform+'.jpg')
-        link.download=label+' · '+platform+'.jpg'
-      }
-    }
     if(movie){
-      if(withCovers)video.poster=$('#'+options.platform).href
+      if(withCovers)video.poster=poster
       else video.removeAttribute('poster')
       video.src=movie
-      video.loop=withCovers&&options.loop
-      $('#save').href=movie
-      $('#save').download=label+' · '+options.platform+'.mp4'
+      video.loop=!trial&&options.loop
     }else{video.removeAttribute('src');video.load()}
   }
-  $('#render').disabled=$('#preview').disabled=busy||submitting||offline||loadingRange
-  $('#render').textContent='生成 '+(portrait?'竖屏':'横屏')+'视频'
+  const label=options.zh.replace(/[\\/:*?"<>|]/g,' ').slice(0,60)+' · '+model.name+' · '+theme.name
+  $('#save').hidden=!movie||!!trial
+  if(movie&&!trial){$('#save').href=movie;$('#save').download=label+' · '+platform+'.mp4'}
+  for(const id of ['douyin','tiktok']){
+    const link=$('#'+id)
+    const path=!trial&&(outputs?.[id]?.cover||current?.covers?.[id]||(same&&job.covers?.[id]))
+    link.hidden=!path
+    if(path){link.href=path;link.download=label+' · '+id+'.jpg'}
+  }
+  $('#render').disabled=$('#preview').disabled=$('#trial').disabled=$('#fullPreview').disabled=busy||submitting||offline||!range||loadingRange
+  $('#render').textContent='生成 '+(options.platform==='both'?'双平台 ':portrait?'竖屏':'横屏')+'视频'
+  $('#cancel').hidden=!busy
+  $('#enqueue').disabled=submitting||offline||!range||loadingRange
+  $('#cancel').disabled=cancelPending
+  $('#cancel').textContent=cancelPending?'正在取消…':'取消任务'
   $('progress').hidden=!busy
-  if(job?.preview&&busy)$('progress').removeAttribute('value')
+  $('progress').max=job?.totalFrames||1
+  if(busy&&!job.frame)$('progress').removeAttribute('value')
   else $('progress').value=job?.frame||0
   const note=$('#note')
-  note.classList.toggle('error',offline||same&&job.state==='error')
+  note.classList.toggle('error',offline||(same||recommended)&&job.state==='error')
   note.textContent=offline?'本地服务已断开，请重新启动钢琴影室。':
-    busy?'《'+job.song.zh+'》'+job.stage+'　'+(job.frame?Math.round(job.frame/12)+'%':'')+'　请保持影室开启':
-    same&&job.state==='error'?(job.error||'这份曲谱未能完成渲染')+'，请重试或调整选段。':
-    movie?(withCovers?'已生成 · 20 秒　可直接播放或另存。':'已加载历史横屏视频。点生成可按新设置重新出片。'):
+    busy?'《'+job.song.zh+'》'+job.stage+'　'+(job.totalFrames?`${job.frame}/${job.totalFrames} 帧　`:'')+
+      `已用 ${Math.floor(job.elapsed||0)} 秒　`+(job.eta==null?'剩余时间估算中':`约剩 ${Math.ceil(job.eta)} 秒`):
+    (same||recommended)&&job.state==='error'?(job.error||'这份曲谱未能完成渲染')+'，请重试或调整选段。':
+    same&&job.state==='cancelled'?'任务已取消，可以直接重试。':
+    trial?(recommended?'推荐场景和运镜 · 3 秒试片':job.kind==='preview'?'完整低清预览 · 可拖动查看':'动态试片 · 3 秒 · 可拖动查看'):
+    movie?(withCovers?'已生成 · '+(length??'整曲')+' 秒　可直接播放或另存。':'已加载旧版视频。点生成可按当前设置重新出片。'):
     cover?'已按当前片段和平台绘制预览。':'按所选平台排版片头，同时导出两张独立封面。'
-  if(job?.state==='done'&&!same&&!job.preview){
+  if(job?.state==='done'&&!same&&job.kind==='render'){
     const open=element('button','查看刚生成的《'+job.song.zh+'》','go')
     open.onclick=()=>{style=job.style;select(job.song,job.options);show()}
     note.append(' ',open)
   }
 }
-async function post(action){
-  const res=await fetch('/'+action+'/'+selected.id+'/'+style,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(options)})
+async function post(action,signal,overrides){
+  const res=await fetch('/'+action+'/'+selected.id+'/'+style,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(normalized(overrides)),signal})
   if(res.status===404)throw Error('搜索结果已过期，请重新搜索。')
   if(res.status===409)throw Error('正在渲染，请稍后重试。')
   if(!res.ok)throw Error((await res.text())||'曲谱读取失败')
   return res
 }
-function moveStart(value){
+function moveStart(value,snap=false){
+  if(!range||options.length==='full'||!Number.isFinite(Number(value))||value==='')return
   stopAudio()
-  options.start=Math.max(0,Math.min(+$('#start').max,Math.round(Number(value)*10)/10))
+  $('#selectionNote').textContent=''
+  const max=range.maxStart
+  const seconds=Math.max(0,Math.min(max,Number(value)))
+  options.start=snap&&$('#snap').checked&&range.beats?.length?
+    range.beats.reduce((best,beat)=>beat<=max&&Math.abs(beat-seconds)<Math.abs(best-seconds)?beat:best,0):seconds
   $('#start').value=$('#from').value=options.start
   show()
 }
-async function manual(from){
-  stopAudio()
-  const id=revision
+function paintTimeline(){
+  const canvas=$('#timeline')
+  canvas.hidden=!range?.overview?.length
+  if(canvas.hidden)return
+  const ctx=canvas.getContext('2d'),{width,height}=canvas
+  const duration=range.duration||1
+  const x=value=>Math.max(0,Math.min(width,value/duration*width))
+  const start=options.start??range.autoStart
+  ctx.clearRect(0,0,width,height)
+  ctx.fillStyle='#0b1527'
+  ctx.fillRect(0,0,width,height)
+  if(Number.isFinite(start)){
+    ctx.fillStyle='#4789ba52'
+    ctx.fillRect(x(start),0,x(options.length==='full'?duration:start+(outputSeconds()??20)-1)-x(start),height)
+  }
+  const peak=Math.max(1,...range.overview.map(b=>b.count))
+  const bin=width/range.overview.length
+  range.overview.forEach(({count,velocity},i)=>{
+    ctx.fillStyle=`rgba(135,223,254,${0.32+Math.max(0,Math.min(1,velocity))*0.68})`
+    const h=Math.sqrt(count/peak)*(height-18)
+    ctx.fillRect(i*bin,height-h,Math.max(1,bin-1),h)
+  })
+  for(const item of range.candidates||[]){
+    ctx.fillStyle='#b899ff'
+    ctx.fillRect(x(item.start),0,3,15)
+  }
+  if(listenPlan&&!audio.hidden){
+    const pos=(listenPlan.firstNote??start)+Math.max(0,audio.currentTime-0.1)/(listenPlan.scale||1)
+    ctx.fillStyle='#ffffff'
+    ctx.fillRect(x(Math.min(pos,listenPlan.sourceEnd??duration)),0,3,height)
+  }
+}
+function rangeControls(){
+  const tracks=$('#tracks'),candidates=$('#candidates')
+  tracks.replaceChildren()
+  candidates.replaceChildren()
+  tracks.hidden=!range?.tracks?.length
+  candidates.hidden=!range?.candidates?.length
+  $('#recommend').hidden=!range?.overview?.length
+  if(!range)return
+  $('#from').max=$('#start').max=range.maxStart
+  $('#limit').textContent='最晚起点 '+niceTime(range.maxStart)+' 秒'
+  $('#start').value=$('#from').value=options.start??range.autoStart??0
+  $('#beatControls').hidden=!range.beats?.length
+  if(range.tracks?.length){
+    tracks.append(element('small','音轨 · '+range.tracks.length+' 条'))
+    for(const track of range.tracks){
+      const label=element('label'),box=element('input')
+      box.type='checkbox'
+      box.value=track.index
+      box.checked=!options.tracks||options.tracks.includes(track.index)
+      box.disabled=range.tracks.length===1
+      label.append(box,`${track.name||'音轨 '+(track.index+1)} · ${track.instrument} (${track.notes} 音)`)
+      tracks.append(label)
+      box.onchange=()=>{
+        const chosen=[...tracks.querySelectorAll('input:checked')].map(e=>Number(e.value))
+        if(!chosen.length){box.checked=true;feedback('请至少保留一条音轨。',true);return}
+        stopAudio()
+        options.tracks=chosen.length===range.tracks.length?undefined:chosen
+        loadRange()
+      }
+    }
+  }
+  for(const item of range.candidates||[]){
+    const card=element('div','','candidate'),row=element('div','','row')
+    const pick=element('button','选用','go'),play=element('button','试听','go')
+    pick.onclick=()=>moveStart(item.start)
+    play.onclick=()=>{moveStart(item.start);listen()}
+    pick.setAttribute('aria-label','选用'+item.label)
+    play.setAttribute('aria-label','试听'+item.label)
+    row.append(element('strong',item.label),pick,play)
+    card.dataset.start=item.start
+    card.append(row,element('small',`${niceTime(item.start)}–${niceTime(item.end)} 秒 · ${item.reason}`))
+    candidates.append(card)
+  }
+  if(range.overview?.length){
+    const density=range.overview.reduce((total,bin)=>total+bin.count,0)/range.duration
+    const tempo=range.tempo?.[0]?.bpm??120
+    const scene=density>7?'galaxy':tempo<100?'lake':'garden'
+    const camera=density>7?'rhythm':tempo<100?'cinema':'hands'
+    const summary=element('small',`每秒约 ${density.toFixed(1)} 个音、${Math.round(tempo)} BPM。推荐 ${appearances.scene[scene]} 与 ${appearances.camera[camera]}。`)
+    const apply=key=>{options[key]=key==='scene'?scene:camera;$('#opt-'+key).value=options[key];show()}
+    const preview=workButton('预览建议',async()=>{
+      if(submitting||job?.state==='working')return
+      submitting=true
+      const selection=key()+'/'+renderPlatform()
+      try{
+        const {taskId}=await (await post('trial',undefined,{scene,camera})).json()
+        advice={key:selection,taskId}
+        await refresh()
+      }catch(e){feedback(e.message,true)}
+      finally{submitting=false;show()}
+    })
+    $('#recommend').replaceChildren(summary,workButton('采用场景',()=>apply('scene')),workButton('采用运镜',()=>apply('camera')),preview)
+  }
+}
+async function loadRange(){
+  rangeRequest?.abort()
+  const request=new AbortController()
+  rangeRequest=request
+  range=null
+  rangeControls()
   loadingRange=true
   show()
   try{
-    const info=range||await (await post('range')).json()
-    if(id!==revision)return
+    const info=await (await post('range',request.signal)).json()
+    if(request.signal.aborted)return
     range=info
-    const limit=Math.floor(range.maxStart*10)/10
-    $('#from').max=$('#start').max=limit
-    $('#limit').textContent='最晚起点 '+limit.toFixed(1)+' 秒'
-    moveStart(from??range.autoStart)
-  }catch(e){
-    if(id===revision){feedback(e.message,true);options.start=null}
-  }finally{if(id===revision){loadingRange=false;show()}}
+    if(info.contentId)selected.contentId=info.contentId
+    if(options.start!==null&&options.start>info.maxStart){
+      const previous=options.start
+      options.start=info.maxStart
+      $('#selectionNote').textContent=`原起点 ${niceTime(previous)} 秒超出当前范围，已调整至 ${niceTime(info.maxStart)} 秒。`
+    }
+    rangeControls()
+    if(options.start===null&&info.recommendationError&&options.length!=='full')feedback(info.recommendationError,true)
+  }catch(e){if(!request.signal.aborted)feedback(e.message,true)}
+  finally{if(!request.signal.aborted){loadingRange=false;show()}}
 }
-$('#mode [value=manual]').onclick=()=>manual(options.start)
-$('#mode [value=auto]').onclick=()=>{stopAudio();options.start=null;show()}
-$('#from').onchange=e=>moveStart(e.target.value)
-$('#start').oninput=e=>moveStart(e.target.value)
+$('#mode [value=manual]').onclick=()=>{
+  if(range)moveStart(options.start??range.autoStart??0)
+  else loadRange()
+}
+$('#mode [value=auto]').onclick=()=>{stopAudio();$('#selectionNote').textContent='';options.start=null;if(range)$('#start').value=$('#from').value=range.autoStart??0;show()}
+$('#from').onchange=e=>moveStart(e.target.value,true)
+$('#start').oninput=e=>moveStart(e.target.value,true)
+$('#start').onkeydown=e=>{
+  if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp'].includes(e.key))return
+  e.preventDefault()
+  moveStart(options.start+(['ArrowLeft','ArrowDown'].includes(e.key)?-0.01:0.01))
+}
+$('#timeline').onpointerdown=e=>{
+  if(!range||e.button!==0)return
+  e.currentTarget.setPointerCapture(e.pointerId)
+  seekTimeline(e)
+}
+$('#timeline').onpointermove=e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))seekTimeline(e)}
+function seekTimeline(e){
+  const rect=e.currentTarget.getBoundingClientRect()
+  moveStart((e.clientX-rect.left)/rect.width*range.duration,true)
+}
+for(const button of $('#beatControls').querySelectorAll('button'))button.onclick=()=>{
+  const direction=button.dataset.step
+  const grid=direction.includes('bar')?range.bars:range.beats
+  const previous=direction.startsWith('-')
+  const value=options.start??range.autoStart
+  moveStart((previous?grid.findLast(t=>t<value-1e-7):grid.find(t=>t>value+1e-7))??(previous?0:range.maxStart))
+}
+audio.ontimeupdate=paintTimeline
 $('#loop').onchange=e=>{stopAudio();options.loop=e.target.checked;show()}
 for(const id of ['platform','format']){
   for(const btn of $('#'+id).children)btn.onclick=()=>{options[id]=btn.value;show()}
 }
-for(const id of ['zh','en'])$('#'+id).oninput=e=>{options[id]=e.target.value.trim()||selected[id];show()}
+$('#quality').onchange=e=>{options.quality=e.target.value;show()}
+$('#encoder').onchange=e=>{options.encoder=e.target.value;show()}
+function useFullScore(){
+  if(options.length!=='full'||options.start===null)return
+  $('#selectionNote').textContent=`整曲从开头播放，已退出原先 ${niceTime(options.start)} 秒的选段。`
+  options.start=null
+}
+$('#length').onchange=e=>{
+  stopAudio()
+  $('#selectionNote').textContent=''
+  options.length=e.target.value==='full'?'full':Number(e.target.value)
+  useFullScore()
+  loadRange()
+}
+$('#previewPlatform').onchange=()=>show()
+const labels={camera:'运镜',scene:'三维场景',hand:'双手材质',mode:'外部 MIDI 编配',motion:'手腕与换位',tone:'采样音色',titleStyle:'片头样式'}
+for(const [key,values] of Object.entries(appearances)){
+  const label=element('label',labels[key]),control=element('select')
+  control.id='opt-'+key
+  for(const [value,caption] of Object.entries(values)){const option=element('option',caption);option.value=value;control.append(option)}
+  label.append(' ',control)
+  $('#appearances').append(label)
+  control.onchange=()=>{
+    options[key]=control.value
+    if(key==='mode'){stopAudio();loadRange()}
+    else {if(key==='tone')stopAudio();show()}
+  }
+}
+$('#safe').onchange=e=>{$('#safeGuide').hidden=!e.target.checked}
+$('#intensity').oninput=e=>{options.intensity=e.target.valueAsNumber;show()}
+for(const key of ['titleStart','titleEnd'])$('#'+key).onchange=e=>{
+  const value=e.target.valueAsNumber,min=key==='titleEnd'?options.titleStart??0:0,max=key==='titleStart'?options.titleEnd??2.85:outputSeconds()??600
+  options[key]=Number.isFinite(value)?Math.max(min,Math.min(value,max)):min
+  e.target.value=options[key]
+  show()
+}
+for(const platform of ['douyin','tiktok'])$('#cover-'+platform).onchange=e=>{
+  const value=e.target.valueAsNumber
+  const time=Number.isFinite(value)?Math.max(0,Math.min(value,outputSeconds()??600)):null
+  options.coverTimes={...options.coverTimes,[platform]:time}
+  e.target.value=time??''
+  show()
+}
+for(const id of ['zh','en'])$('#'+id).oninput=e=>{
+  options[id]=e.target.value.trim()
+  if(!options.zh&&!options.en){options[id]=selected[id];feedback('请至少保留一个标题。',true)}
+  show()
+}
+
+async function importMidi(file){
+  const status=$('#importNote')
+  if(!file)return
+  if(!/\.midi?$/i.test(file.name)||!file.size||file.size>2*1024*1024){status.textContent='请选择有效的 MIDI，文件上限为 2 MiB。';return}
+  $('#importMidi').disabled=true
+  status.textContent='正在读取 '+file.name
+  const before=selected
+  try{
+    const res=await fetch('/import',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Prism-Name':encodeURIComponent(file.name),
+      'X-Prism-Store':$('#keepMidi').checked?'copy':'session'},body:file})
+    if(!res.ok)throw Error(await res.text()||'导入失败')
+    const {song}=await res.json()
+    acceptImport(song,selected===before)
+    const storage={copy:'本机曲库副本',reference:'引用原文件',session:'本次会话可用'}
+    status.textContent='已导入 '+file.name+' · '+storage[song.storage]
+  }catch(e){status.textContent=e.message}
+  finally{$('#importMidi').disabled=false}
+}
+function acceptImport(song,choose=true){
+  localSongs=[song,...localSongs.filter(s=>s.id!==song.id)]
+  if(choose){
+    filter='all'
+    query=$('#query').value=''
+    select(song,selected?.id===song.id?{...options,snapshot:undefined}:undefined)
+  }
+  list()
+  refresh().catch(disconnected)
+}
+$('#importMidi').onclick=()=>$('#midiFile').click()
+$('#midiFile').onchange=e=>{importMidi(e.target.files[0]);e.target.value=''}
+for(const name of ['dragover','drop'])document.addEventListener(name,e=>e.preventDefault())
+const drop=$('#dropMidi')
+drop.ondragover=e=>{
+  if(e.dataTransfer.types.includes('Files')){e.dataTransfer.dropEffect='copy';drop.classList.add('dragging')}
+}
+drop.ondragleave=()=>drop.classList.remove('dragging')
+drop.ondrop=e=>{drop.classList.remove('dragging');if(!$('#importMidi').disabled)importMidi(e.dataTransfer.files[0])}
 
 // Use the export mix verbatim. Wrap its stereo PCM in a WAV header for native seeking.
-function wav(pcm){
-  const bytes=Uint8Array.fromBase64(pcm)
+function wav(pcm,seam){
+  let bytes=new Blob((Array.isArray(pcm)?pcm:[pcm]).map(chunk=>Uint8Array.fromBase64(chunk)))
+  if(seam){
+    const second=48000*4
+    bytes=new Blob([bytes.slice(-second*2),bytes.slice(0,second*2)])
+  }
   const header=new DataView(new ArrayBuffer(44))
   const tag=(offset,value)=>new Uint8Array(header.buffer,offset,4).set(new TextEncoder().encode(value))
   tag(0,'RIFF');tag(8,'WAVE');tag(12,'fmt ');tag(36,'data')
-  for(const [offset,value] of [[4,bytes.length+36],[16,16],[24,48000],[28,192000],[40,bytes.length]])header.setUint32(offset,value,true)
+  for(const [offset,value] of [[4,bytes.size+36],[16,16],[24,48000],[28,192000],[40,bytes.size]])header.setUint32(offset,value,true)
   for(const [offset,value] of [[20,1],[22,2],[32,4],[34,16]])header.setUint16(offset,value,true)
   return URL.createObjectURL(new Blob([header,bytes],{type:'audio/wav'}))
 }
-$('#listen').onclick=async()=>{
+async function listen(seam=false){
   stopAudio()
   const id=revision
   loading=true
@@ -379,23 +707,27 @@ $('#listen').onclick=async()=>{
     if(id!==revision)return
     const pcm=await sound(data)
     if(id!==revision)return
-    audio.src=wav(pcm)
+    listenPlan=seam?null:data
+    audio.src=wav(pcm,seam)
     audio.hidden=false
-    audio.loop=options.loop
+    audio.loop=!seam&&options.loop
+    if(data.report?.simplified)feedback(`编配简化 ${data.report.simplified} 个音。`)
     await audio.play()
   }catch(e){if(id===revision)feedback(e.message,true)}
   finally{if(id===revision){loading=false;show()}}
 }
+$('#listen').onclick=()=>listen()
+$('#seam').onclick=()=>listen(true)
 function list(){
   const rows=$('#list'),hint=$('#hint')
-  const keys=filter==='all'?['local',...Object.keys(sources)]:[filter]
+  const keys=filter==='all'?['builtin','imported',...Object.keys(sources)]:[filter]
   const pending=query?keys.filter(k=>!(k in matches)):[]
-  const items=query?keys.flatMap(k=>matches[k]||[]):songs
+  const items=query?keys.flatMap(k=>matches[k]||[]):filter==='imported'?localSongs:filter==='builtin'?songs:[...localSongs,...songs]
   rows.replaceChildren()
   hint.replaceChildren()
   for(const btn of $('.tabs').children)btn.setAttribute('aria-pressed',btn.value===filter)
   $('#reset').hidden=!query
-  $('#count').textContent=!query?'内置曲库　·　'+songs.length+' 首':items.length+' 个结果'+(pending.length?'　·　搜索中…':'')
+  $('#count').textContent=!query?`${songs.length} 首内置曲谱 · ${localSongs.length} 首本地 MIDI`:items.length+' 个结果'+(pending.length?'　·　搜索中…':'')
   for(const s of items){
     const row=element('div','','result')
     const pick=element('button',s.title||s.zh,'pick')
@@ -403,17 +735,24 @@ function list(){
     pick.value=s.id
     pick.onclick=()=>{select(s);show()}
     const meta=element('div','','meta')
-    if(s.source){
+    if(s.url&&s.source){
       const link=element('a',s.author+' ↗')
       link.href=s.url
       link.target='_blank'
       link.rel='noopener noreferrer'
       meta.append(link,element('span',s.part))
-    }else meta.append(element('span',s.en+' · '+s.author))
+    }else meta.append(element('span',s.source==='local'?'本地 MIDI · '+s.part:s.en+' · '+s.author))
     const btn=element('button','生成','go')
     btn.setAttribute('aria-label','生成 '+pick.textContent)
     btn.onclick=()=>generate(s)
     row.append(pick,meta,btn)
+    if(s.storage==='copy'||s.storage==='reference'){
+      const actions=element('div','','meta')
+      actions.append(workButton(s.favorite?'取消收藏':'收藏',()=>libraryAction('favorite',s.id)),
+        workButton('移出曲库',()=>libraryAction('remove',s.id)))
+      if(s.storage==='reference'&&desktop)actions.append(workButton('重新关联',()=>desktop.postMessage('reference-midi:'+s.contentId)))
+      row.append(actions)
+    }
     rows.append(row)
   }
   if(!query){
@@ -441,9 +780,11 @@ function runSearch(){
   matches={}
   if(!query){filter='all';list();return}
   const lower=query.toLowerCase()
-  matches.local=songs.filter(s=>[s.zh,s.en,s.author].some(v=>v.toLowerCase().includes(lower)))
+  const matching=s=>[s.zh,s.en,s.author].some(v=>v?.toLowerCase().includes(lower))
+  matches.builtin=songs.filter(matching)
+  matches.imported=localSongs.filter(matching)
   list()
-  for(const source of filter==='all'?Object.keys(sources):[filter]){
+  for(const source of filter==='all'?Object.keys(sources):[filter].filter(s=>Object.hasOwn(sources,s))){
     fetch('/search?'+new URLSearchParams({q:query,source}),{signal,headers:{'X-Prism':'search'}})
     .then(r=>{if(!r.ok)throw Error();return r.json()})
     .then(rows=>{
@@ -458,14 +799,23 @@ $('form').onsubmit=e=>{e.preventDefault();if(songs)runSearch()}
 $('#reset').onclick=()=>{$('#query').value='';runSearch();$('#query').focus()}
 $('#query').oninput=()=>{if(query&&!$('#query').value)runSearch()}
 async function refresh(){
+  const revision=++statusRevision
   const res=await fetch('/status')
   if(!res.ok)throw Error()
-  ;({songs,job,models,files,sources,themes}=await res.json())
+  const status=await res.json()
+  if(revision!==statusRevision)return
+  ;({songs,job,models,files,sources,themes}=status)
+  works=status.works||[]
+  queued=status.queue||[]
+  paused=!!status.paused
+  presets=status.presets||[]
+  const importsChanged=status.localSongs&&JSON.stringify(status.localSongs)!==JSON.stringify(localSongs)
+  localSongs=status.localSongs||localSongs
   offline=false
   if(!selected){
     style=job?.style||style
     $('#search').disabled=false
-    for(const [key,name] of Object.entries({all:'全部',...sources})){
+    for(const [key,name] of Object.entries({all:'全部',builtin:'内置',imported:'本地',...sources})){
       const btn=element('button',name)
       btn.value=key
       btn.onclick=()=>{filter=key;if($('#query').value.trim())runSearch();else{list();$('#query').focus()}}
@@ -494,7 +844,9 @@ async function refresh(){
     list()
     const row=$('#list .selected')
     if(row)$('#list').scrollTop=row.offsetTop-$('#list').offsetTop-$('#list').clientHeight/2+row.offsetHeight/2
-  }else show()
+  }else if(importsChanged&&!query)list()
+  else show()
+  showWorkspace()
 }
 function disconnected(){
   offline=true
@@ -513,14 +865,129 @@ async function generate(song,action='render'){
   finally{submitting=false;show()}
 }
 $('#render').onclick=()=>generate(selected)
+$('#enqueue').onclick=async()=>{
+  try{await post('enqueue');await refresh();$('#workspaceNote').textContent='已加入渲染队列。'}
+  catch(e){$('#workspaceNote').textContent=e.message}
+}
 $('#preview').onclick=()=>{
-  if(movie){
+  if(movie&&!video.hidden&&hasPoster){
     video.pause()
-    showingCover=!showingCover
+    showingCover=true
+    show()
+  }else if(showingCover){
+    showingCover=false
     show()
   }else generate(selected,'cover')
 }
+$('#trial').onclick=()=>{hiddenTrial='';generate(selected,'trial')}
+$('#fullPreview').onclick=()=>{hiddenTrial='';generate(selected,'preview')}
+function discardTrial(){
+  if(!job?.trial)return
+  hiddenTrial=job.trial
+  fetch('/discard-trial/'+job.taskId,{method:'POST'}).catch(()=>{})
+}
+$('#returnVideo').onclick=()=>{discardTrial();show()}
+const examples=[
+  {name:'樱花治愈',style:'lyra',options:{scene:'garden',theme:'sakura',camera:'hands',tone:'felt'}},
+  {name:'星空电影',style:'orbit',options:{scene:'galaxy',theme:'original',camera:'cinema',tone:'cinematic'}},
+  {name:'深海梦幻',style:'aurora',options:{scene:'lake',theme:'ocean',camera:'rise',tone:'crystal'}},
+  {name:'极简黑白',style:'selene',options:{scene:'classic',theme:'original',camera:'top',hand:'silhouette',titleStyle:'clean',intensity:0}}
+]
+function workButton(title,onClick){const button=element('button',title,'go');button.onclick=onClick;return button}
+async function workspacePost(path,data){
+  const res=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)})
+  if(!res.ok)throw Error(await res.text()||'本机工作区操作失败')
+  return res.json()
+}
+async function workspaceAction(path,data){
+  try{await workspacePost(path,data);await refresh();$('#workspaceNote').textContent=''}
+  catch(e){$('#workspaceNote').textContent=e.message}
+}
+function libraryAction(action,id){workspaceAction('library/'+action+'/'+id)}
+function playWork(file){
+  const holder=$('#workPlayer'),player=holder.querySelector('video')
+  video.pause();audio.pause()
+  holder.hidden=false
+  player.src=file
+  player.play().catch(()=>{})
+  holder.scrollIntoView({block:'nearest'})
+}
+function applyPreset(preset){style=preset.style;select(selected,{...options,...presetStyle(preset.options)});show()}
+function showWorkspace(){
+  const completed=queued.filter(item=>item.status==='done').length
+  const active=job?.queueId&&job.state==='working'?`${job.frame}/${job.totalFrames} 帧` : ''
+  $('#queueProgress').textContent=`${completed}/${queued.length} 已完成 ${active}`
+  $('#queueToggle').textContent=paused?'恢复队列':'暂停后续任务'
+  const fingerprint=JSON.stringify([queued,works,files,presets])
+  if(fingerprint===workspaceFingerprint)return
+  workspaceFingerprint=fingerprint
+  const states={waiting:'等待',working:'渲染中',done:'已完成',cancelled:'已取消',interrupted:'上次中断',error:'失败'}
+  $('#queueList').replaceChildren(...queued.map(item=>{
+    const line=element('div','','item')
+    line.append(element('span',`${item.options.zh||item.options.en} · ${states[item.status]||item.status}${item.error?' · '+item.error:''}`))
+    if(item.status==='waiting')line.append(workButton('移除',()=>workspaceAction('queue-control/remove/'+item.id)))
+    if(['error','cancelled','interrupted'].includes(item.status))line.append(workButton('重试',()=>workspaceAction('queue-control/retry/'+item.id)))
+    return line
+  }))
+  const outputRows=[]
+  const matched=new Set()
+  for(const work of works)for(const [platform,out] of Object.entries(work.outputs)){
+    matched.add(out.file)
+    const line=element('div','','item'),img=element('img')
+    img.src=out.cover;img.alt='';img.loading='lazy'
+    const title=work.options.zh||work.options.en
+    const link=element('a','另存');link.href=out.file;link.download=title+' · '+platform+'.mp4'
+    const restore=async()=>{
+      try{
+        const data=await workspacePost('restore-work/'+out.file)
+        style=data.style;select(data.song,data.options);show();window.scrollTo(0,0)
+        if(data.options.snapshot)$('#workspaceNote').textContent='已从工程快照恢复曲谱。'
+      }catch(e){$('#workspaceNote').textContent=e.message}
+    }
+    line.append(img,element('span',`${title} · ${platformNames[platform]} · ${work.options.quality??'original'} · ${new Date(work.stamp).toLocaleString()}`),
+      workButton('播放',()=>playWork(out.file)),workButton('重新编辑',restore),
+      workButton('复制配置',async()=>{
+        try{await navigator.clipboard.writeText(JSON.stringify({songId:work.songId,style:work.style,options:work.options},null,2));$('#workspaceNote').textContent='配置已复制。'}
+        catch(e){$('#workspaceNote').textContent=e.message}
+      }),link)
+    if(desktop)line.append(workButton('打开位置',()=>desktop.postMessage('open-exports')))
+    outputRows.push(line)
+  }
+  for(const file of files.filter(name=>!matched.has(name))){
+    const line=element('div','','item'),link=element('a','另存')
+    link.href=file;link.download=file
+    line.append(element('span',`${file} · 旧作品，缺少可恢复配置`),workButton('播放',()=>playWork(file)),link)
+    outputRows.push(line)
+  }
+  $('#workList').replaceChildren(...outputRows)
+  $('#presetList').replaceChildren(...[...examples,...presets].map(preset=>{
+    const line=element('div','','item')
+    const name=()=>$('#presetName').value.trim()||preset.name+' 副本'
+    line.append(element('span',preset.name),workButton('应用',()=>applyPreset(preset)),
+      workButton('复制',()=>workspaceAction('preset/save',{name:name(),style:preset.style,options:preset.options})))
+    if(preset.id)line.append(workButton('重命名',()=>workspaceAction('preset/rename',{id:preset.id,name:$('#presetName').value})),
+      workButton('删除',()=>workspaceAction('preset/remove',{id:preset.id})))
+    return line
+  }))
+}
+$('#queueToggle').onclick=()=>workspaceAction('queue-control/'+(paused?'resume':'pause'))
+$('#savePreset').onclick=()=>workspaceAction('preset/save',{name:$('#presetName').value,style,options:normalized()})
+$('#cancel').onclick=async()=>{
+  if(!job?.taskId||cancelPending)return
+  cancelPending=true
+  show()
+  try{
+    const res=await fetch('/cancel/'+job.taskId,{method:'POST'})
+    if(!res.ok&&res.status!==404)throw Error(await res.text()||'取消任务失败')
+    await refresh()
+  }catch(e){feedback(e.message,true)}
+  finally{cancelPending=false;show()}
+}
 refresh().catch(disconnected)
-setInterval(()=>refresh().catch(disconnected),1500)
+async function poll(){
+  try{await refresh()}catch{disconnected()}
+  setTimeout(poll,job?.state==='working'?750:1500)
+}
+setTimeout(poll,1500)
 </script>
 </html>

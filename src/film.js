@@ -26,10 +26,11 @@ function lettering(g,width,height,style,options){
   return (platform,cover,opacity)=>{
     if(opacity<=0)return
     const english=platform==='tiktok'
-    const primary=english?options.en:options.zh
+    const primary=(english?options.en:options.zh)||(english?options.zh:options.en)
     const secondary=english?options.zh:options.en
     const latin=s=>/^[\x20-\x7fÀ-ž’–—·]+$/.test(s)
-    const mainFont=latin(primary)?'Script':'Brush',subFont=latin(secondary)?'Script':'Brush'
+    const type=s=>options.titleStyle==='clean'?'Microsoft YaHei':options.titleStyle==='brush'?'Brush':latin(s)?'Script':'Brush'
+    const mainFont=type(primary),subFont=type(secondary)
     g.save()
     g.globalAlpha=opacity
     g.scale(unit,unit)
@@ -50,7 +51,7 @@ function lettering(g,width,height,style,options){
     g.letterSpacing=(mainFont==='Brush'?'4':'0')+'px'
     text(primary,mainFont,size,0,max)
     g.letterSpacing='0px'
-    if(secondary!==primary){
+    if(secondary&&secondary!==primary){
       g.fillStyle=accent
       text(secondary,subFont,Math.round(size*(subFont==='Script'?.61:.49)),size*.78,max*.91)
     }
@@ -67,13 +68,16 @@ function lettering(g,width,height,style,options){
 }
 
 window.setup=async ({notes,model,kernel,width,height,style,fonts,options})=>{
+  const seconds=options.seconds??20
   for(const [name,data] of Object.entries(fonts)){
     const font=await new FontFace(name,bytes(data)).load()
     document.fonts.add(font)
   }
-  const p=await player(notes,bytes(model).buffer,bytes(kernel),options.loop)
+  const p=await player(notes,bytes(model).buffer,bytes(kernel),options.loop,options.motion==='expressive',seconds,
+    (hand,index)=>console.log('PROGRESS 骨骼 '+hand+' '+index))
   const audit=p.audit()
   const draw=stage(p,notes,width,height,style,options)
+  const measurements=window.prismMetrics={draw:0,canvas:0,jpeg:0}
   const c=document.createElement('canvas')
   c.width=width
   c.height=height
@@ -83,16 +87,39 @@ window.setup=async ({notes,model,kernel,width,height,style,fonts,options})=>{
   vignette.addColorStop(0,'#03061500')
   vignette.addColorStop(.6,'#03061530')
   vignette.addColorStop(1,'#02040bc0')
-  window.frame=(t,cover)=>{
-    g.drawImage(draw(t),0,0,width,height)
-    g.fillStyle=vignette
-    g.fillRect(0,0,width,height)
-    title(cover||options.platform,!!cover,cover?1:Math.min(1,t/.23,(2.85-t)/.68))
-    if(!options.loop&&!cover&&t>19.37){
-      g.fillStyle='rgba(1,3,12,'+(.91*(1-Math.cos((t-19.37)/.63*Math.PI))*.5)+')'
+  window.frames=async(t,platforms,cover=false,binary=false)=>{
+    const started=performance.now()
+    const base=draw(t)
+    measurements.draw+=performance.now()-started
+    const opacity=cover?1:options.titleStyle==='off'?0:Math.min(1,(t-(options.titleStart??0))/.23,((options.titleEnd??2.85)-t)/.68)
+    const compose=async platform=>{
+      const at=performance.now()
+      g.drawImage(base,0,0,width,height)
+      g.fillStyle=vignette
       g.fillRect(0,0,width,height)
+      title(platform,cover,opacity)
+      if(!options.loop&&!cover&&t>seconds-.63){
+        g.fillStyle='rgba(1,3,12,'+(.91*(1-Math.cos((t-(seconds-.63))/.63*Math.PI))*.5)+')'
+        g.fillRect(0,0,width,height)
+      }
+      const jpegAt=performance.now()
+      measurements.canvas+=jpegAt-at
+      const result=binary?await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.96)):c.toDataURL('image/jpeg',.96).split(',')[1]
+      measurements.jpeg+=performance.now()-jpegAt
+      if(binary){
+        if(!result)throw Error('JPEG 编码失败')
+        const response=await fetch(location.pathname,{method:'POST',body:result})
+        if(!response.ok)throw Error('JPEG 二进制传输失败')
+      }
+      return result
     }
-    return c.toDataURL('image/jpeg',.96).split(',')[1]
+    // One WebGL draw per timestamp. After the titles, both encoders get the same JPEG.
+    const images=[]
+    for(const platform of opacity>0?platforms:[platforms[0]]){
+      const result=await compose(platform)
+      if(!binary)images.push(result)
+    }
+    return images
   }
   return audit
 }

@@ -9,6 +9,54 @@ await build({stdin:{contents:"export {cameraFor} from './src/camera';export {pla
   bundle:true,platform:'node',format:'esm',outfile:'.work/geometry.mjs'})
 const {player,anglesOf,FINGER_LIMITS,THUMB_LIMITS,penetration,cameraFor}=await import('../.work/geometry.mjs')
 
+test('固定俯视的 4K 横竖屏琴键在 0、3 秒投影相同',async()=>{
+  const notes=performance(score('cascade'))
+  const motion=await player(notes,readFileSync('assets/hand.glb').buffer,readFileSync('vendor/etude/kernel.wasm'))
+  const key=motion.contacts.values().next().value.at
+  for(const [width,height] of [[3840,2160],[2160,3840]]){
+    const camera=cameraFor(notes,motion.contacts,width/height,true,'top')
+    const sample=t=>{
+      const cameraAt=camera(t)
+      const pixel=cameraAt.position.clone().copy(key).project(cameraAt)
+      return {position:cameraAt.matrixWorld.toArray(),projection:cameraAt.projectionMatrix.toArray(),focus:cameraAt.focus,
+        px:(pixel.x+1)*width/2,py:(1-pixel.y)*height/2}
+    }
+    assert.deepEqual(sample(3),sample(0))
+  }
+})
+
+test('骨骼分段边界与连续预计算逐点一致，前后寻址保持稳定',async()=>{
+  const notes=performance(score('cascade'))
+  const rig=readFileSync('assets/hand.glb').buffer,kernel=readFileSync('vendor/etude/kernel.wasm')
+  const long=await player(notes,rig,kernel,false,false,61)
+  const short=await player(notes,rig,kernel,false,false,20)
+  for(const t of [9990,10050,10066.666666666666,10083.333333333334,10050,9990]){
+    assert.deepEqual(long.move(t),short.move(t))
+    for(const [i,part] of long.parts.entries())assert.deepEqual(part.skin.world,short.parts[i].skin.world)
+  }
+  assert.deepEqual(long.audit(),short.audit())
+})
+
+test('电影运镜可重复，自然换位保留原有按键位置',async()=>{
+  const notes=performance(score('canon'))
+  const p=await player(notes,readFileSync('assets/hand.glb').buffer,readFileSync('vendor/etude/kernel.wasm'),true,true)
+  assert.equal(p.audit().length,notes.length)
+  assert.ok(p.audit().every(hit=>hit.onKey&&hit.errorMm<3))
+  for(const aspect of [9/16,16/9]){
+    const positions=new Set()
+    for(const mode of ['classic','cinema','macro','rise','hands','rhythm','top','smart']){
+      const draw=cameraFor(notes,p.contacts,aspect,true,mode)
+      const opening=draw(0).matrixWorld.toArray()
+      const sample=draw(5).position.toArray()
+      assert.ok(sample.every(Number.isFinite))
+      positions.add(sample.join(','))
+      assert.deepEqual(draw(20).matrixWorld.toArray(),opening)
+      assert.deepEqual(draw(5).position.toArray(),sample)
+    }
+    assert.equal(positions.size,8)
+  }
+})
+
 for(const song of library)test(song.zh,async()=>{
   const notes=performance(score(song.id))
   assert.equal(notes[0].onMs,100)

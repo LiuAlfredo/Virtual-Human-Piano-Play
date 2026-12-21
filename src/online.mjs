@@ -38,8 +38,9 @@ function labels(title){
 const clean=s=>String(s??'').replace(/&#(\d{1,6});/g,(_,n)=>String.fromCodePoint(+n))
   .replaceAll('&amp;','&').replace(/[\u0000-\u001f]/g,' ').replace(/\.midi?$/i,'').trim().slice(0,128)
 
-async function get(url,limit=4*1024*1024){
-  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(11500)})
+async function get(url,limit=4*1024*1024,signal){
+  const timeout=AbortSignal.timeout(11500)
+  const response=await fetch(url,{redirect:'error',signal:signal?AbortSignal.any([signal,timeout]):timeout})
   if(!response.ok)throw Error('曲谱站返回 HTTP '+response.status)
   const chunks=[]
   let length=0
@@ -49,8 +50,8 @@ async function get(url,limit=4*1024*1024){
   }
   return Buffer.concat(chunks)
 }
-const json=async url=>JSON.parse(await get(url))
-const html=async url=>iconv.decode(await get(url,1024*1024),'gbk')
+const json=async (url,signal)=>JSON.parse(await get(url,undefined,signal))
+const html=async (url,signal)=>iconv.decode(await get(url,1024*1024,signal),'gbk')
 export function parseCloud(text){
   const rows=[...text.matchAll(/href=["']?thread-(\d+)-1-1\.html["']?>([^<]+)<\/a>/gi)]
   if(!rows.length&&!/没有找到|未找到/.test(text))throw Error('曲谱站暂时无法搜索')
@@ -88,26 +89,26 @@ export async function search(source,query){
     .map(({key,title,url,info})=>({id:source+key,source,title,url,...labels(title),author:sources[source],part:info}))
 }
 
-export async function download(song){
+export async function download(song,signal){
   const {source,id}=song
   const key=id.slice(source.length)
   if(!/^\d{1,16}$/.test(key))throw Error('曲目编号无效')
   let url
   if(source==='bit')url=bit+'/uploads/'+key+'.mid'
   if(source==='cloud'){
-    const post=await html(cloud+'/thread-'+key+'-1-1.html')
+    const post=await html(cloud+'/thread-'+key+'-1-1.html',signal)
     const files=[...post.matchAll(/data-d="(\d{4}-\d{1,2})"\s+data-f="(\w+)"[^>]*>(?:<img[^>]*>)?([^<]*)/gi)]
     if(!files.length)throw Error('该帖没有公开试听谱，可能需要登录或积分')
     if(files.length>1)throw Error('该帖是曲集，请选单曲版本')
     url=cloud+'/DemoFile/'+files[0][1]+'/'+files[0][2]+'.mid'
   }
   if(source==='ham'){
-    const track=await json(ham+'/api/tracks/'+key)
+    const track=await json(ham+'/api/tracks/'+key,signal)
     const path=track.cleanMidiPath||track.midiPath
     if(!/^\/storage\/tracks\/midi(?:_cleaned)?\/\d+\/\d+\.mid(?:\?|$)/.test(path))throw Error('暂无公开 MIDI')
     url=ham+path
   }
-  const bytes=await get(url,2*1024*1024)
+  const bytes=await get(url,2*1024*1024,signal)
   if(bytes.toString('latin1',0,4)!=='MThd')throw Error('该版本没有公开 MIDI')
   return bytes
 }
